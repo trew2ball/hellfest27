@@ -95,6 +95,9 @@ function setBands(concerts) {
     country: r.country || '', bio: r.bio || '', pl: okUrl(r.pl), wiki: okUrl(r.wiki), ig: okUrl(r.ig), ma: okUrl(r.ma), yt: okUrl(r.yt), photo: okUrl(r.photo),
     t0: mins(r.a), t1: mins(r.b)
   })).filter(b => ST[b.s] && DAYS[b.d]);
+  // liens complémentaires trouvés par Claude (extra.js), utilisés quand la case du tableur est vide
+  const X = window.EXTRA || {};
+  for (const b of S.bands) { const x = X[b.id]; if (!x) continue; for (const k of ['wiki', 'ig', 'ma', 'photo']) if (!b[k] && okUrl(x[k])) b[k] = x[k]; }
   S.bands.sort((x, y) => DK.indexOf(x.d) - DK.indexOf(y.d) || x.t0 - y.t0 || STO.indexOf(x.s) - STO.indexOf(y.s));
   S.by = {}; S.gk = {};
   for (const b of S.bands) { S.by[b.id] = b; S.gk[b.id] = genreKeys(b); }
