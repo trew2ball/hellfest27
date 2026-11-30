@@ -1,0 +1,575 @@
+/* Hellfest 2027 · le baromètre — appli web (GitHub Pages) + stockage Google Apps Script */
+'use strict';
+const API = 'https://script.google.com/macros/s/AKfycbxqdGvN2gPCRHYS1Owfep79iQ9YvYnAcvJ_UmIYE_IuroiwD3ITBj_jdD0GE8R-KflE/exec';
+const APP_URL = 'https://trew2ball.github.io/hellfest27/';
+
+// ---------- Référentiels ----------
+const DAYS = { J: ['Jeudi', '17 juin', 'Jeu'], V: ['Vendredi', '18 juin', 'Ven'], S: ['Samedi', '19 juin', 'Sam'], D: ['Dimanche', '20 juin', 'Dim'] };
+const DK = ['J', 'V', 'S', 'D'];
+const ST = { M1: 'Mainstage 1', M2: 'Mainstage 2', WZ: 'Warzone', RI: 'Riot', VA: 'Valley', AB: 'Abyss', AL: 'Altar', FO: 'Forge', TE: 'Temple', CR: 'Crypt' };
+const STO = Object.keys(ST);
+const SC = { M1: ['#E24B4A', '#501313'], M2: ['#F09595', '#501313'], WZ: ['#EF9F27', '#412402'], RI: ['#FAC775', '#412402'], VA: ['#1D9E75', '#04342C'], AB: ['#5DCAA5', '#04342C'], AL: ['#7F77DD', '#EEEDFE'], FO: ['#AFA9EC', '#26215C'], TE: ['#378ADD', '#E6F1FB'], CR: ['#85B7EB', '#042C53'] };
+const AVC = ['#7F77DD', '#1D9E75', '#EF9F27', '#378ADD', '#E24B4A', '#5DCAA5', '#F09595', '#AFA9EC', '#FAC775', '#85B7EB'];
+const OVER = 10; // minutes de chevauchement tolérées
+const VAL = { s: 3, y: 2, m: 1, n: 0 };
+const LBL = { s: 'Immanquable', y: 'Envie', m: 'Bof', n: 'Non' };
+const PICK = [['Heavy & hard rock', ['heavy', 'hard rock']], ['Thrash', ['thrash']], ['Death & grind', ['death', 'grind']], ['Black', ['black']], ['Doom & sludge', ['doom', 'sludge']], ['Stoner & psyché', ['stoner', 'psych']], ['Punk & ska', ['punk', 'ska']], ['Hardcore', ['hardcore']], ['Metalcore & deathcore', ['metalcore', 'deathcore']], ['Post-rock & post-metal', ['post']], ['Folk & pagan', ['folk']], ['Gothique, indus & wave', ['goth', 'indus', 'wave', 'synth']], ['Prog', ['prog']], ['Nu metal & alternatif', ['nu', 'alternatif']], ['Symphonique', ['symphonique']], ['Rock', ['rock']]];
+const GENRES = [['thrash', 'le thrash'], ['death', 'le death metal'], ['black', 'le black metal'], ['doom', 'le doom'], ['stoner', 'le stoner'], ['sludge', 'le sludge'], ['psych', 'le psyché'], ['punk', 'le punk'], ['hardcore', 'le hardcore'], ['metalcore', 'le metalcore'], ['deathcore', 'le deathcore'], ['grind', 'le grind'], ['post', 'le post-rock/metal'], ['folk', 'le folk'], ['heavy', 'le heavy metal'], ['hard rock', 'le hard rock'], ['goth', 'le gothique'], ['indus', "l'indus"], ['synth', 'la synthwave'], ['prog', 'le prog'], ['nu', 'le nu metal'], ['alternatif', "l'alternatif"], ['symphonique', 'le symphonique'], ['ska', 'le ska'], ['wave', 'la dark/cold wave'], ['rock', 'le rock']];
+const TEAM_FIX = { thrash: 'Les thrasheux', doom: 'Les doomeux', black: 'Les corbeaux', death: 'Les morts-vivants', punk: 'Les punks à chien', hardcore: 'Le crew hardcore', metalcore: 'Les breakdowners', deathcore: 'Les breakdowners', stoner: 'Les enfumés', sludge: 'Les gadouilleux', psych: 'Les voyageurs', post: 'Les contemplatifs', folk: 'Les trolls de la taverne', heavy: 'Les gardiens du heavy', 'hard rock': 'Les rockeurs', rock: 'Les rockeurs', goth: 'Les vampires', wave: 'Les vampires', indus: 'Les machines', synth: 'Les néons', prog: 'Les matheux', grind: 'Les grindeux', nu: 'Les baggy', alternatif: 'Les alternos', symphonique: "L'orchestre", ska: 'Les skankeurs' };
+const TEAM_CONC = { thrash: 'La brigade thrash', doom: 'Le cortège doom', black: 'Le cercle noir', death: 'La horde death', punk: 'Les pogoteurs', hardcore: 'Le crew du pit', metalcore: 'Les breakdowners', deathcore: 'Les breakdowners', stoner: 'La caravane stoner', sludge: 'La caravane sludge', psych: 'Les voyageurs', post: 'Les contemplatifs', folk: 'La taverne', heavy: 'Les cornes levées', 'hard rock': 'Les cornes levées', goth: 'Le club des ténèbres', wave: 'Le club des ténèbres', indus: "L'usine", synth: 'La rave', prog: 'Les matheux', grind: 'Le blast squad', nu: 'Les baggy', alternatif: 'Les alternos', symphonique: "L'orchestre", ska: 'Les skankeurs', rock: 'Les rockeurs' };
+const PRIO = ['grind', 'deathcore', 'metalcore', 'thrash', 'black', 'doom', 'sludge', 'stoner', 'death', 'hardcore', 'punk', 'ska', 'post', 'folk', 'symphonique', 'goth', 'wave', 'indus', 'synth', 'prog', 'psych', 'nu', 'heavy', 'hard rock', 'alternatif', 'rock'];
+
+// ---------- Icônes ----------
+const I = {
+  star: '<svg width="20" height="20" viewBox="0 0 24 24" fill="#F5B83D" aria-hidden="true"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg>',
+  starBig: '<svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg>',
+  heart: '<svg width="20" height="20" viewBox="0 0 24 24" fill="#C8102E" aria-hidden="true"><path d="M12 21s-7.5-4.6-9.5-9.2C1 8.2 3.4 5 6.6 5c2 0 3.6 1.1 5.4 3 1.8-1.9 3.4-3 5.4-3 3.2 0 5.6 3.2 4.1 6.8C19.5 16.4 12 21 12 21z"/></svg>',
+  heartBig: '<svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 21s-7.5-4.6-9.5-9.2C1 8.2 3.4 5 6.6 5c2 0 3.6 1.1 5.4 3 1.8-1.9 3.4-3 5.4-3 3.2 0 5.6 3.2 4.1 6.8C19.5 16.4 12 21 12 21z"/></svg>',
+  heartLine: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s-7-4.3-8.8-8.6C2 8.2 4.2 5.2 7.1 5.2c1.9 0 3.3 1 4.9 2.8 1.6-1.8 3-2.8 4.9-2.8 2.9 0 5.1 3 3.9 6.2C19 15.7 12 20 12 20z"/></svg>',
+  x: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+  xs: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+  minus: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 12h12"/></svg>',
+  search: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>',
+  back: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>',
+  play: '<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"/></svg>',
+  pen: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>',
+  tabs: {
+    decouvrir: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="3" width="12" height="16" rx="2.5"/><path d="M3.5 7v11a3 3 0 003 3h9"/></svg>',
+    programme: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>',
+    barometre: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><circle cx="17" cy="9" r="2.8"/><path d="M17.5 14.5c2.3.3 3.7 2 4 4.5"/></svg>',
+    pourtoi: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg>'
+  }
+};
+const VMARK = { s: '<span class="vmark" title="Immanquable">' + I.star + '</span>', y: '<span class="vmark" title="Envie">' + I.heart + '</span>', m: '<span class="vmark m" title="Bof">bof</span>', n: '<span class="vmark n" title="Non">' + I.xs + '</span>' };
+
+// ---------- Utilitaires ----------
+const $ = s => document.querySelector(s);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const ls = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
+  del(k) { try { localStorage.removeItem(k); } catch (e) {} }
+};
+const slug = s => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+const mins = t => { let m = +t.slice(0, 2) * 60 + +t.slice(2); if (m < 360) m += 1440; return m; };
+const fmt = t => t.slice(0, 2) + ':' + t.slice(2);
+const fmtM = m => { m %= 1440; return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); };
+const okUrl = u => typeof u === 'string' && /^https:\/\//.test(u) ? u : '';
+const initials = n => n.replace(/^(The|Les|Le|La) /i, '').split(/[\s-]+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase();
+const avColor = id => { let h = 0; for (const c of String(id)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return AVC[h % AVC.length]; };
+const plural = (n, s, p) => n + ' ' + (n > 1 ? (p || s + 's') : s);
+
+// ---------- État ----------
+const S = {
+  code: ls.get('hf27-code', ''), token: ls.get('hf27-token', ''), me: ls.get('hf27-me', null),
+  bands: [], by: {}, gk: {}, plan: false,
+  all: {}, teamNames: {},
+  mine: Object.assign({ pseudo: '', v: {}, g: null, days: null, c: {} }, ls.get('hf27-mine', {})),
+  dirty: ls.get('hf27-dirty', false),
+  tab: ls.get('hf27-tab', 'decouvrir'), day: ls.get('hf27-day', 'J'), view: 'liste',
+  stage: '', filter: '', bfilter: '', q: '', searching: false,
+  open: null, profile: false, editG: false, editTeam: null,
+  skipped: new Set(), hist: [], loaded: false, offline: false, gateErr: '', step: null
+};
+if (!['decouvrir', 'programme', 'barometre', 'pourtoi'].includes(S.tab)) S.tab = 'decouvrir';
+if (!DAYS[S.day]) S.day = 'J';
+
+// jeton d'identité : secret, propre à cet appareil (transférable par lien)
+(function initToken() {
+  const m = location.hash.match(/[#&]t=([A-Za-z0-9]{20,64})/);
+  if (m) {
+    if (m[1] !== S.token) { S.token = m[1]; S.me = null; S.mine = { pseudo: '', v: {}, g: null, days: null, c: {} }; S.dirty = false; ls.set('hf27-mine', S.mine); ls.set('hf27-dirty', false); ls.del('hf27-me'); }
+    history.replaceState(null, '', location.pathname + location.search);
+  }
+  if (!/^[A-Za-z0-9]{20,64}$/.test(S.token || '')) {
+    const c = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789', r = new Uint32Array(32);
+    crypto.getRandomValues(r); S.token = ''; for (const x of r) S.token += c[x % c.length];
+  }
+  ls.set('hf27-token', S.token);
+})();
+
+function setBands(concerts) {
+  S.plan = !!concerts.plan;
+  S.bands = concerts.rows.map(r => ({
+    id: r.id || slug(r.n), n: r.n, d: r.d, s: r.s, a: r.a, b: r.b, g: r.g || '', pop: +r.pop || 0,
+    country: r.country || '', bio: r.bio || '', pl: okUrl(r.pl), wiki: okUrl(r.wiki), ig: okUrl(r.ig), ma: okUrl(r.ma), yt: okUrl(r.yt), photo: okUrl(r.photo),
+    t0: mins(r.a), t1: mins(r.b)
+  })).filter(b => ST[b.s] && DAYS[b.d]);
+  S.bands.sort((x, y) => DK.indexOf(x.d) - DK.indexOf(y.d) || x.t0 - y.t0 || STO.indexOf(x.s) - STO.indexOf(y.s));
+  S.by = {}; S.gk = {};
+  for (const b of S.bands) { S.by[b.id] = b; S.gk[b.id] = genreKeys(b); }
+}
+function setAll(all) {
+  S.me = all.me; ls.set('hf27-me', S.me);
+  const next = {};
+  for (const v of all.votes || []) {
+    const x = v.data || {};
+    if (v.id === S.me) {
+      if (!S.dirty) {
+        S.mine = { pseudo: typeof x.pseudo === 'string' ? x.pseudo : S.mine.pseudo, v: x.v && typeof x.v === 'object' ? x.v : {}, g: Array.isArray(x.g) ? x.g.filter(i => Number.isInteger(i) && PICK[i]) : S.mine.g, days: Array.isArray(x.days) ? x.days.filter(k => DAYS[k]) : null, c: x.c && typeof x.c === 'object' ? x.c : {} };
+        ls.set('hf27-mine', S.mine);
+      }
+    } else next[v.id] = x;
+  }
+  S.all = next;
+  S.teamNames = all.teams || {};
+}
+
+// ---------- Réseau ----------
+async function apiGet(action) {
+  const u = API + '?api=' + action + '&code=' + encodeURIComponent(S.code) + '&token=' + encodeURIComponent(S.token);
+  const r = await fetch(u, { credentials: 'omit', cache: 'no-store' });
+  const j = await r.json();
+  if (!j.ok) throw new Error(j.error || 'ERREUR');
+  return j.data;
+}
+async function apiPost(body) {
+  const r = await fetch(API, { method: 'POST', credentials: 'omit', body: JSON.stringify(Object.assign({ code: S.code, token: S.token }, body)) });
+  const j = await r.json();
+  if (!j.ok) throw new Error(j.error || 'ERREUR');
+  return j.data;
+}
+const isCodeErr = e => String(e && e.message).includes('CODE');
+
+async function boot() {
+  try {
+    const d = await apiGet('boot');
+    setBands(d.concerts); setAll(d.all);
+    ls.set('hf27-cache', { concerts: d.concerts, all: d.all, at: Date.now() });
+    S.loaded = true; S.offline = false;
+    if (S.dirty) flush();
+  } catch (e) {
+    if (isCodeErr(e)) { S.code = ''; ls.set('hf27-code', ''); S.gateErr = 'Le code a changé : demande le nouveau dans le groupe.'; }
+    else S.offline = true;
+  }
+  route(); render();
+}
+async function refresh() {
+  if (!S.code || document.visibilityState !== 'visible' || S.saving) return;
+  try {
+    const all = await apiGet('all');
+    setAll(all); S.offline = false;
+    const c = ls.get('hf27-cache', null); if (c) { c.all = all; ls.set('hf27-cache', c); }
+    if (S.dirty) flush();
+    softRender();
+  } catch (e) {
+    if (isCodeErr(e)) { S.code = ''; ls.set('hf27-code', ''); S.gateErr = 'Le code a changé : demande le nouveau dans le groupe.'; render(); }
+    else if (!S.offline) { S.offline = true; softRender(); }
+  }
+}
+let saveT = null;
+function queueSave() {
+  S.dirty = true; ls.set('hf27-dirty', true); ls.set('hf27-mine', S.mine);
+  clearTimeout(saveT); saveT = setTimeout(flush, 700);
+}
+async function flush() {
+  if (S.saving) { clearTimeout(saveT); saveT = setTimeout(flush, 600); return; }
+  if (!S.mine.pseudo.trim()) return;
+  S.saving = true; S.dirty = false; ls.set('hf27-dirty', false);
+  const m = S.mine;
+  const json = JSON.stringify({ pseudo: m.pseudo.slice(0, 24), v: m.v, g: Array.isArray(m.g) ? m.g : null, days: Array.isArray(m.days) ? m.days : null, c: m.c || {}, at: Date.now() });
+  try { await apiPost({ api: 'save', json }); if (S.offline) { S.offline = false; softRender(); } }
+  catch (e) {
+    S.dirty = true; ls.set('hf27-dirty', true);
+    if (isCodeErr(e)) { S.code = ''; ls.set('hf27-code', ''); S.gateErr = 'Le code a changé : demande le nouveau dans le groupe.'; render(); }
+    else if (!S.offline) { S.offline = true; softRender(); }
+  }
+  S.saving = false;
+}
+async function saveTeams() {
+  try { await apiPost({ api: 'teams', json: JSON.stringify(S.teamNames) }); } catch (e) { toast("Nom de team non enregistré (pas de réseau)"); }
+}
+setInterval(refresh, 25000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refresh(); });
+addEventListener('online', () => { S.offline = false; if (S.dirty) flush(); refresh(); });
+
+// ---------- Calculs ----------
+function genreKeys(b) {
+  const g = ' ' + b.g.toLowerCase().replace(/[-\/]/g, ' ') + ' ';
+  return GENRES.filter(([k]) => k === 'nu' ? / nu /.test(g) : k === 'rock' ? / rock /.test(g) && !/hard rock/.test(g) : g.includes(k)).map(x => x[0]);
+}
+const people = () => { const o = Object.assign({}, S.all); if (S.me) o[S.me] = S.mine; return o; };
+const nameOf = p => (p && typeof p.pseudo === 'string' && p.pseudo.trim()) || 'Anonyme';
+const voteOf = (p, id) => p && p.v && typeof p.v === 'object' ? p.v[id] : undefined;
+const present = (p, d) => !(p && Array.isArray(p.days)) || p.days.includes(d);
+const overlaps = (a, b) => a.d === b.d && Math.min(a.t1, b.t1) - Math.max(a.t0, b.t0) > OVER;
+const clashes = b => S.bands.filter(o => o !== b && overlaps(o, b));
+function whoFor(b, ps) {
+  const w = { s: [], y: [], m: [], n: [], a: [] };
+  for (const id in ps) { const x = voteOf(ps[id], b.id); if (!w[x]) continue; if (present(ps[id], b.d)) w[x].push(id); else w.a.push([id, x]); }
+  return w;
+}
+const goers = w => w.s.length + w.y.length;
+function affinity(a, b) {
+  let n = 0, sum = 0;
+  for (const id in a) { const x = a[id], y = b[id]; if (x in VAL && y in VAL) { n++; sum += 1 - Math.abs(VAL[x] - VAL[y]) / 3; } }
+  return n >= 5 ? { pct: Math.round(sum / n * 100), n } : null;
+}
+const prefKeys = () => new Set((Array.isArray(S.mine.g) ? S.mine.g : []).flatMap(i => PICK[i] ? PICK[i][1] : []));
+function triOrder() {
+  const pk = prefKeys(), hasPop = S.bands.some(b => b.pop);
+  const w = b => (hasPop ? b.pop : (b.t1 - b.t0)) + ((S.gk[b.id] || []).some(k => pk.has(k)) ? (hasPop ? 25 : 40) : 0);
+  return [...S.bands].sort((a, b) => w(b) - w(a) || b.t0 - a.t0);
+}
+function concTeam(b) { const ks = S.gk[b.id] || []; const k = PRIO.find(p => ks.includes(p)); return k ? TEAM_CONC[k] : 'La team ' + b.n; }
+function fixedTeams(ps) {
+  const ids = Object.keys(ps).filter(id => Object.keys((ps[id] && ps[id].v) || {}).length >= 5);
+  const pairs = [];
+  for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) { const a = affinity(ps[ids[i]].v, ps[ids[j]].v); if (a && a.pct >= 70) pairs.push([a.pct, ids[i], ids[j]]); }
+  pairs.sort((a, b) => b[0] - a[0]);
+  const grp = {}, groups = [];
+  const fits = (g, x) => g.length < 6 && g.every(m => { const a = affinity(ps[m].v, ps[x].v); return a && a.pct >= 65; });
+  for (const [, x, y] of pairs) {
+    const gx = grp[x], gy = grp[y];
+    if (!gx && !gy) { const g = [x, y]; groups.push(g); grp[x] = grp[y] = g; }
+    else if (gx && !gy && fits(gx, y)) { gx.push(y); grp[y] = gx; }
+    else if (gy && !gx && fits(gy, x)) { gy.push(x); grp[x] = gy; }
+  }
+  return groups.map(g => {
+    const cnt = {};
+    for (const id of g) for (const [bid, x] of Object.entries(ps[id].v || {})) if (x === 's' || x === 'y') for (const k of (S.gk[bid] || [])) cnt[k] = (cnt[k] || 0) + 1;
+    const k = Object.entries(cnt).sort((a, b) => b[1] - a[1] || PRIO.indexOf(a[0]) - PRIO.indexOf(b[0]))[0];
+    let pct = 0, n = 0; for (let i = 0; i < g.length; i++) for (let j = i + 1; j < g.length; j++) { const a = affinity(ps[g[i]].v, ps[g[j]].v); if (a) { pct += a.pct; n++; } }
+    const key = [...g].sort().join('+'); const custom = typeof S.teamNames[key] === 'string' && S.teamNames[key].trim();
+    return { key, members: g, name: custom || (k && TEAM_FIX[k[0]]) || 'La team sans nom', pct: n ? Math.round(pct / n) : 0 };
+  });
+}
+
+// ---------- Morceaux d'interface ----------
+const stVars = s => `--c:${SC[s][0]};--ci:${SC[s][1]};--tb:${SC[s][0]}26`;
+const tile = b => `<span class="tile" style="${stVars(b.s)}">${b.photo ? `<img src="${esc(b.photo)}" alt="" loading="lazy">` : esc(initials(b.n))}</span>`;
+const av = (id, ps, cls) => `<span class="${cls || 'av'}" style="--c:${avColor(id)}">${esc(nameOf(ps[id]).slice(0, 1).toUpperCase())}</span>`;
+const avStack = (ids, ps, max) => `<span class="avs">${ids.slice(0, max || 4).map(id => av(id, ps)).join('')}</span>`;
+function nameList(ids, ps, max) {
+  const n = ids.map(id => id === S.me ? 'toi' : nameOf(ps[id]));
+  return n.slice(0, max).join(', ') + (n.length > max ? ' +' + (n.length - max) : '');
+}
+function header(title, meta, extra) {
+  return `<header class="hd"><div class="hd-top"><div class="hd-title"><span class="gothic">Hellfest 2027</span><h1 class="disp">${title}</h1></div>${meta || ''}</div>${extra || ''}</header>`;
+}
+const meBtn = () => `<button class="round me" data-act="profile" aria-label="Mon profil">${esc((S.mine.pseudo || '?').slice(0, 1).toUpperCase())}</button>`;
+function daySeg() {
+  return `<div class="seg" role="tablist" aria-label="Jour">${DK.map(k => `<button role="tab" data-day="${k}" aria-selected="${k === S.day && !S.q}">${DAYS[k][2]} ${DAYS[k][1].split(' ')[0]}</button>`).join('')}</div>`;
+}
+function bandRow(b, ps, right, extra) {
+  return `<div class="row"><button class="row-main" data-open="${b.id}"><span class="t disp">${fmt(b.a)}${S.q || S.tab === 'pourtoi' ? `<small>${DAYS[b.d][2]}</small>` : ''}</span>${tile(b)}<span class="mid"><span class="nm">${esc(b.n)}</span><span class="sub" style="${stVars(b.s)}"><span class="dot"></span>${ST[b.s]}${b.g ? ' · ' + esc(b.g) : ''}</span>${extra || ''}</span></button><span class="right">${right || ''}</span></div>`;
+}
+function linksHtml(b) {
+  const q = encodeURIComponent(b.n), A = (u, l, c) => `<a href="${esc(u)}" target="_blank" rel="noopener"${c ? ` class="${c}"` : ''}>${l}</a>`;
+  let h = b.pl ? A(b.pl, I.play + 'Setlist', 'play') : b.yt ? A(b.yt, I.play + 'Teaser', 'play') : A('https://open.spotify.com/search/' + q, I.play + 'Spotify', 'play');
+  if (b.pl && b.yt) h += A(b.yt, 'YouTube');
+  if (b.ma) h += A(b.ma, 'Metal Archives');
+  if (b.wiki) h += A(b.wiki, 'Wikipédia');
+  if (b.ig) h += A(b.ig, 'Instagram');
+  return `<div class="links">${h}</div>`;
+}
+const bioHtml = b => b.bio ? `<p class="bio">${esc(b.bio)}</p>` : `<p class="bio none">Présentation à venir.</p>`;
+function hero(b, back) {
+  const meta = [esc(b.g), esc(b.country), `set de ${b.t1 - b.t0} min`].filter(Boolean).join(' · ');
+  return `<div class="hero" style="${stVars(b.s)}">${b.photo ? `<img src="${esc(b.photo)}" alt="">` : `<span class="big-ini disp">${esc(initials(b.n).slice(0, 1))}</span>`}${back ? `<button class="back" data-act="close" aria-label="Retour">${I.back}</button>` : ''}<div class="hero-in"><span class="stage-tag">${DAYS[b.d][0]} ${fmt(b.a)} – ${fmt(b.b)} · ${ST[b.s]}</span><h2 class="disp">${esc(b.n)}</h2><span class="g">${meta}</span></div></div>`;
+}
+function tabbar() {
+  const t = [['decouvrir', 'Découvrir'], ['programme', 'Programme'], ['barometre', 'Baromètre'], ['pourtoi', 'Pour toi']];
+  return `<nav class="tabbar" aria-label="Navigation">${t.map(([k, l]) => `<button data-tab="${k}"${S.tab === k ? ' aria-current="page"' : ''}>${I.tabs[k]}${l}</button>`).join('')}</nav>`;
+}
+function pickerHtml(first) {
+  const sel = new Set(Array.isArray(S.mine.g) ? S.mine.g : []);
+  return `<div class="card" style="margin-top:8px"><div class="card-body"><h2 class="disp" style="font-size:30px">Tes genres</h2><p class="bio">Ce que tu aimes écouter : ces groupes passeront en premier dans Découvrir, et Pour toi t'en suggérera.</p>
+  <div class="gpick" id="gpick">${PICK.map(([l], i) => `<button class="chip" data-g="${i}" aria-pressed="${sel.has(i)}">${esc(l)}</button>`).join('')}</div>
+  <div style="display:flex;justify-content:flex-end;gap:10px;align-items:center"><button class="link" data-act="gskip">${first ? 'Plus tard' : 'Annuler'}</button><button class="btn" data-act="gok">Valider</button></div></div></div>`;
+}
+
+// ---------- Écrans ----------
+function viewDecouvrir(ps) {
+  const left = triOrder().filter(b => !S.mine.v[b.id]);
+  const done = S.bands.length - left.length;
+  const meta = `<span class="hd-meta">${done} / ${S.bands.length} notés</span>`;
+  const bar = `<div class="prog"><span style="width:${(done / Math.max(1, S.bands.length) * 100).toFixed(1)}%"></span></div>`;
+  let h = header('Découvrir', meta, bar);
+  if (S.editG || S.mine.g == null) return h + pickerHtml(S.mine.g == null);
+  let cur = left.find(b => !S.skipped.has(b.id));
+  if (!cur && left.length) { S.skipped.clear(); cur = left[0]; }
+  if (!cur) return h + `<p class="empty">Tu as tout noté. Va voir le Baromètre et Pour toi.</p>`;
+  const w = whoFor(cur, ps), go = [...w.s, ...w.y].filter(id => id !== S.me);
+  h += `<article class="card">${hero(cur)}<div class="card-body">${bioHtml(cur)}<div style="display:flex;gap:10px;align-items:center;justify-content:space-between">${linksHtml(cur).replace('class="links"', 'class="links" style="flex:1"')}</div>${go.length ? `<div style="display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--dim);font-weight:600">${avStack(go, ps)}${esc(nameList(go, ps, 3))} ${go.length > 1 ? 'y vont' : 'y va'}</div>` : ''}</div></article>`;
+  h += `<div class="votebar" data-id="${cur.id}"><button class="vb" data-tri="n"><span>${I.x}</span>Non</button><button class="vb" data-tri="m"><span>${I.minus}</span>Bof</button><button class="vb y" data-tri="y"><span>${I.heartBig}</span>Envie</button><button class="vb s" data-tri="s"><span>${I.starBig}</span>Immanquable</button></div>`;
+  h += `<div style="display:flex;justify-content:center;gap:16px;margin-top:4px">${S.hist.length ? `<button class="link" data-act="undo">Annuler le dernier</button>` : ''}<button class="link" data-skip="${cur.id}">Passer pour l'instant</button><button class="link" data-act="gedit">Mes genres</button></div>`;
+  return h;
+}
+
+function viewProgramme(ps) {
+  const acts = `<div class="hd-actions"><button class="round" data-act="search" aria-label="Rechercher un groupe">${I.search}</button>${meBtn()}</div>`;
+  let extra = '';
+  if (S.searching) extra += `<div class="search">${I.search}<input id="q" type="search" placeholder="Chercher un groupe" value="${esc(S.q)}" autocomplete="off" aria-label="Chercher un groupe"><button class="link" data-act="search-off" style="padding:6px">OK</button></div>`;
+  if (S.plan) extra += `<div class="seg"><button data-view="liste" aria-selected="${S.view === 'liste'}">Liste</button><button data-view="plan" aria-selected="${S.view === 'plan'}">Plan de la bande</button></div>`;
+  extra += daySeg();
+  if (S.view !== 'plan') {
+    extra += `<div class="chips">${[['', 'Tous'], ['todo', 'À noter'], ['mine', 'Mes choix']].map(([k, l]) => `<button class="chip" data-filter="${k}" aria-pressed="${S.filter === k}">${l}</button>`).join('')}<span style="width:1px;background:var(--line);flex:none"></span><button class="chip" data-stage="" aria-pressed="${!S.stage}">Toutes les scènes</button>${STO.map(s => `<button class="chip st" style="${stVars(s)}" data-stage="${s}" aria-pressed="${S.stage === s}">${ST[s]}</button>`).join('')}</div>`;
+  }
+  let h = `<div class="sticky">` + header('Programme', acts, extra) + `</div><div id="content">`;
+  h += S.view === 'plan' && S.plan ? planHtml(ps) : progList(ps);
+  return h + '</div>';
+}
+function progList(ps) {
+  const qq = slug(S.q);
+  let list = S.bands.filter(b => (qq ? b.id.includes(qq) : b.d === S.day) && (!S.stage || b.s === S.stage));
+  if (S.filter === 'todo') list = list.filter(b => !S.mine.v[b.id]);
+  if (S.filter === 'mine') list = list.filter(b => S.mine.v[b.id] === 's' || S.mine.v[b.id] === 'y');
+  if (!list.length) return `<p class="empty">${qq ? 'Aucun groupe trouvé.' : 'Aucun concert avec ces filtres.'}</p>`;
+  let h = '', sec = '';
+  for (const b of list) {
+    const s = qq ? DAYS[b.d][0] : b.t0 < 18 * 60 ? 'Après-midi' : b.t0 < 22 * 60 ? 'Soirée' : 'Nuit';
+    if (s !== sec) { h += `<div class="sec disp">${s}</div>`; sec = s; }
+    const w = whoFor(b, ps), n = [...w.s, ...w.y].filter(id => id !== S.me).length;
+    const v = S.mine.v[b.id];
+    h += bandRow(b, ps, (n ? `<span class="pill">${plural(n, 'pote')}</span>` : '') + (v ? VMARK[v] : '<span class="vmark none" title="Pas encore noté"></span>'));
+  }
+  return h;
+}
+function planHtml(ps) {
+  const ids = Object.keys(ps);
+  const list = S.bands.filter(b => b.d === S.day).map(b => ({ b, w: whoFor(b, ps) })).filter(r => goers(r.w) > 0).map(r => Object.assign(r, { sc: r.w.s.length * 3 + r.w.y.length * 2 }));
+  if (!list.length) return `<p class="empty">Personne n'a encore mis Immanquable ou Envie sur un concert ce jour-là.</p>`;
+  const slots = [];
+  for (const r of list) { const s = slots.find(sl => sl.items.some(x => overlaps(x.b, r.b))); if (s) { s.items.push(r); s.t0 = Math.min(s.t0, r.b.t0); s.t1 = Math.max(s.t1, r.b.t1); } else slots.push({ items: [r], t0: r.b.t0, t1: r.b.t1 }); }
+  slots.sort((a, b) => a.t0 - b.t0);
+  return '<div style="height:12px"></div>' + slots.map(sl => {
+    sl.items.sort((a, b) => b.sc - a.sc);
+    const torn = [];
+    for (const id of ids) { const picks = sl.items.filter(x => ['s', 'y'].includes(voteOf(ps[id], x.b.id))); if (picks.length > 1) torn.push(`<b>${esc(id === S.me ? 'Toi' : nameOf(ps[id]))}</b> : ` + picks.map(x => esc(x.b.n)).join(' / ')); }
+    return `<div class="slot"><div class="shd">${fmtM(sl.t0)} – ${fmtM(sl.t1)}<span>${sl.items.length > 1 ? sl.items.length + ' concerts en même temps' : 'Pas de conflit'}</span></div>` +
+      sl.items.map(x => `<button class="li" data-open="${x.b.id}"><span class="dot" style="${stVars(x.b.s)}"></span><span class="who">${esc(x.b.n)} <span style="color:var(--dim);font-weight:500;font-size:12.5px">${ST[x.b.s]} · ${fmt(x.b.a)}</span></span><span class="st y">${goers(x.w)}</span></button>`).join('') +
+      (torn.length ? `<div class="torn">À trancher — ${torn.join('<br>')}</div>` : '') + '</div>';
+  }).join('');
+}
+
+function viewBarometre(ps) {
+  const ids = Object.keys(ps);
+  let h = `<div class="sticky">` + header('Baromètre', `<span class="hd-meta">${plural(ids.length, 'pote')}</span>`, daySeg()) + `</div>`;
+  // teams de goûts
+  const ts = fixedTeams(ps);
+  h += `<section style="display:flex;flex-direction:column;gap:8px;margin-top:8px"><h2 class="h2 disp">Les teams</h2>`;
+  if (!ts.length) {
+    const mv = S.mine.v || {};
+    const prog = ids.filter(id => id !== S.me).map(id => { const ov = (ps[id] && ps[id].v) || {}; const n = Object.keys(mv).filter(k => k in ov).length; const a = affinity(mv, ov); return `<span class="pill">${esc(nameOf(ps[id]))} : ${n < 5 ? n + '/5 en commun' : (a ? a.pct : 0) + ' %'}</span>`; }).join('');
+    h += `<p class="bio" style="margin:0 20px;font-size:13.5px;color:var(--dim)">Les teams se forment toutes seules entre potes aux goûts proches : 5 concerts notés en commun et 70 % d'affinité.</p>${prog ? `<div class="chips" style="padding:0 20px">${prog}</div>` : ''}`;
+  } else {
+    h += `<div class="hscroll">` + ts.map(t => `<div class="tcard"><div style="display:flex;justify-content:space-between;align-items:center;gap:6px">${S.editTeam === t.key ? `<input id="tname" maxlength="40" value="${esc(t.name)}" aria-label="Nom de la team"><button class="link" data-tsave="${esc(t.key)}" style="padding:4px;color:var(--red-hi)">OK</button>` : `<span class="disp">${esc(t.name)}</span><button class="link" data-tedit="${esc(t.key)}" aria-label="Renommer la team" style="padding:4px">${I.pen}</button>`}</div><div style="display:flex;align-items:center;gap:8px">${avStack(t.members, ps, 5)}<span style="font-size:12.5px;color:var(--dim);font-weight:600">${t.pct} % d'affinité</span></div><div style="font-size:12.5px;color:var(--ink2)">${esc(nameList(t.members, ps, 4))}</div></div>`).join('') + `</div>`;
+  }
+  h += `</section>`;
+  // qui va où
+  let rows = S.bands.filter(b => b.d === S.day).map(b => ({ b, w: whoFor(b, ps) })).filter(r => r.w.s.length + r.w.y.length + r.w.m.length > 0);
+  if (S.bfilter === 'teams') rows = rows.filter(r => goers(r.w) >= 2);
+  rows.sort((a, b) => a.b.t0 - b.b.t0);
+  const shown = new Set(rows.filter(r => goers(r.w) > 0).map(r => r.b.id));
+  h += `<section style="margin-top:18px"><div style="display:flex;justify-content:space-between;align-items:center;margin:0 20px 4px;gap:8px"><h2 class="disp" style="font-size:19px;letter-spacing:.03em">Qui va où</h2><div class="chips"><button class="chip" data-bfilter="" aria-pressed="${!S.bfilter}">Tous</button><button class="chip" data-bfilter="teams" aria-pressed="${S.bfilter === 'teams'}">Teams possibles</button></div></div>`;
+  if (!rows.length) h += `<p class="empty">Personne n'a encore voté pour les concerts de ce jour.</p>`;
+  for (const r of rows) {
+    const g = [...r.w.s, ...r.w.y];
+    const k = g.length ? clashes(r.b).filter(o => shown.has(o.id)).length : 0;
+    let extra = '';
+    if (g.length >= 2) extra += `<span class="team">${esc(concTeam(r.b))} · ${esc(nameList(g, ps, 3))}</span>`;
+    if (k) extra += `<span class="why">En même temps que ${plural(k, 'autre concert choisi', 'autres concerts choisis')}</span>`;
+    const right = `<span style="display:flex;flex-direction:column;align-items:flex-end;gap:3px"><b style="font-size:14px">${g.length} ${g.length > 1 ? 'y vont' : 'y va'}</b><span style="font-size:11.5px;color:var(--dim);font-weight:600">${r.w.m.length} bof</span></span>`;
+    h += bandRow(r.b, ps, right, extra);
+  }
+  h += `</section>`;
+  // la bande
+  h += `<section style="margin-top:18px"><h2 class="h2 disp" style="margin-bottom:6px">La bande</h2><div class="box" style="margin:0 20px">${ids.map(id => { const p = ps[id]; const n = S.bands.filter(b => voteOf(p, b.id)).length; const d = p && Array.isArray(p.days) && p.days.length < 4 ? (p.days.length ? DK.filter(k => p.days.includes(k)).map(k => DAYS[k][2]).join(', ') : 'aucun jour') : 'tous les jours'; return `<div class="li">${av(id, ps, 'avatar')}<span class="who">${esc(nameOf(p))}${id === S.me ? ' (toi)' : ''}</span><span style="font-size:12px;color:var(--dim);text-align:right">${plural(n, 'noté')}<br>${d}</span></div>`; }).join('')}</div></section>`;
+  return h;
+}
+
+function viewPourtoi(ps) {
+  let h = header('Pour toi', meBtn());
+  const my = S.mine.v || {}, nMine = Object.keys(my).length, pk = prefKeys();
+  if (S.editG) return h + pickerHtml(false);
+  if (nMine < 5 && !pk.size) return h + `<p class="empty">Note au moins 5 concerts dans Découvrir, ou choisis tes genres, pour avoir des suggestions.</p><p style="text-align:center"><button class="btn" data-act="gedit">Choisir mes genres</button></p>`;
+  const friends = Object.keys(S.all).map(id => ({ id, p: S.all[id], a: affinity(my, (S.all[id] && S.all[id].v) || {}) })).filter(f => f.a).sort((x, y) => y.a.pct - x.a.pct);
+  h += `<section style="display:flex;flex-direction:column;gap:10px;margin-top:8px"><h2 class="h2 disp">Tes affinités</h2>`;
+  h += friends.length ? `<div class="hscroll">${friends.map(f => `<div class="friend"><span class="ring" style="--rc:${f.a.pct >= 80 ? '#C8102E' : '#4A3A3A'}"><span class="avatar" style="width:42px;height:42px;font-size:15px;--c:${avColor(f.id)}">${esc(nameOf(f.p).slice(0, 1).toUpperCase())}</span></span>${esc(nameOf(f.p))}<b>${f.a.pct} %</b></div>`).join('')}</div>` : `<p class="bio" style="margin:0 20px;font-size:13.5px;color:var(--dim)">Il faut 5 concerts notés en commun avec un pote pour calculer une affinité.</p>`;
+  h += `</section>`;
+  const unr = S.bands.filter(b => !my[b.id]);
+  const heart = b => `<button class="heart" data-quick="${b.id}" aria-label="Envie de voir ${esc(b.n)}" aria-pressed="false">${I.heartLine}</button>`;
+  const bySim = unr.map(b => { let sc = 0; const why = []; for (const f of friends) { const x = voteOf(f.p, b.id); if (x === 's' || x === 'y') { sc += (f.a.pct / 100) * VAL[x]; why.push((x === 's' ? 'Immanquable pour ' : 'Envie de ') + nameOf(f.p) + ' (' + f.a.pct + ' %)'); } } return { b, sc, why }; }).filter(r => r.sc > 0).sort((a, b) => b.sc - a.sc).slice(0, 10);
+  h += `<section style="margin-top:18px"><h2 class="h2 disp" style="margin-bottom:4px">Conseillés par tes potes</h2>`;
+  h += bySim.length ? bySim.map(r => bandRow(r.b, S.all, heart(r.b), `<span class="why">${esc(r.why.slice(0, 2).join(' · '))}</span>`)).join('') : `<p class="bio" style="margin:0 20px;font-size:13.5px;color:var(--dim)">Ça viendra quand tes potes auront noté.</p>`;
+  h += `</section>`;
+  const liked = {}; for (const k of pk) liked[k] = 2;
+  for (const id in my) if (my[id] === 's' || my[id] === 'y') for (const k of (S.gk[id] || [])) liked[k] = (liked[k] || 0) + (my[id] === 's' ? 2 : 1);
+  const disliked = {}; for (const id in my) if (my[id] === 'n') for (const k of (S.gk[id] || [])) disliked[k] = (disliked[k] || 0) + 1;
+  const simIds = new Set(bySim.map(r => r.b.id));
+  const byG = unr.filter(b => !simIds.has(b.id)).map(b => { const ks = (S.gk[b.id] || []).filter(k => liked[k]); const sc = ks.reduce((s, k) => s + liked[k] - 0.5 * (disliked[k] || 0), 0); return { b, sc, ks }; }).filter(r => r.sc > 0).sort((a, b) => b.sc - a.sc || (b.b.pop - a.b.pop) || (b.b.t1 - b.b.t0) - (a.b.t1 - a.b.t0)).slice(0, 10);
+  h += `<section style="margin-top:18px"><h2 class="h2 disp" style="margin-bottom:4px">Dans tes genres</h2>`;
+  h += byG.length ? byG.map(r => bandRow(r.b, S.all, heart(r.b), `<span class="why">Tu aimes ${esc(r.ks.slice(0, 2).map(k => GENRES.find(g => g[0] === k)[1]).join(' et '))}</span>`)).join('') : `<p class="bio" style="margin:0 20px;font-size:13.5px;color:var(--dim)">Mets des Envie et des Immanquable pour que je repère tes genres.</p>`;
+  h += `<p style="text-align:center"><button class="link" data-act="gedit">Modifier mes genres</button></p></section>`;
+  return h;
+}
+
+function sheetBand(ps) {
+  const b = S.by[S.open]; if (!b) { S.open = null; return ''; }
+  const w = whoFor(b, ps), c = clashes(b), v = S.mine.v[b.id];
+  let h = `<div class="sheet" role="dialog" aria-label="${esc(b.n)}">${hero(b, true)}<div class="sheet-body">`;
+  h += `<div class="myvote" role="radiogroup" aria-label="Mon avis" data-id="${b.id}">${['s', 'y', 'm', 'n'].map(k => `<button role="radio" data-v="${k}" aria-checked="${v === k}">${LBL[k]}</button>`).join('')}</div>`;
+  h += bioHtml(b) + linksHtml(b);
+  const list = [...w.s.map(id => [id, 's']), ...w.y.map(id => [id, 'y']), ...w.m.map(id => [id, 'm']), ...w.n.map(id => [id, 'n'])];
+  h += `<section style="display:flex;flex-direction:column;gap:8px"><h3 class="h3 disp">Qui y va <small>· ${goers(w)}</small></h3>`;
+  h += list.length || w.a.length ? `<div class="box">${list.map(([id, x]) => `<div class="li">${av(id, ps, 'avatar')}<span class="who">${esc(nameOf(ps[id]))}${id === S.me ? ' (toi)' : ''}</span><span class="st ${x}">${LBL[x]}</span></div>`).join('')}${w.a.map(([id, x]) => `<div class="li">${av(id, ps, 'avatar')}<span class="who">${esc(nameOf(ps[id]))}</span><span class="st a">${LBL[x]} · absent ce jour</span></div>`).join('')}</div>` : `<p class="bio none">Personne n'a encore donné son avis.</p>`;
+  h += `</section>`;
+  h += `<section style="display:flex;flex-direction:column;gap:8px"><h3 class="h3 disp">En même temps <small>· ${c.length}</small></h3>`;
+  h += c.length ? `<div class="box">${c.map(o => { const mv = S.mine.v[o.id]; return `<button class="li" data-open="${o.id}"><span class="dot" style="${stVars(o.s)}"></span><span class="who">${esc(o.n)}</span>${mv ? VMARK[mv] : ''}<span style="font-size:12.5px;color:var(--dim)">${ST[o.s]} · ${fmt(o.a)}</span></button>`; }).join('')}</div>` : `<p class="bio none">Aucun autre concert.</p>`;
+  h += `</section>`;
+  const cs = [];
+  for (const id in ps) { const p = ps[id]; const arr = p && p.c && Array.isArray(p.c[b.id]) ? p.c[b.id] : []; arr.forEach((m, i) => { if (m && typeof m.t === 'string') cs.push({ id, i, t: m.t, at: +m.at || 0 }); }); }
+  cs.sort((a, b) => a.at - b.at);
+  const when = ms => ms ? new Date(ms).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }) + ' ' + new Date(ms).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : '';
+  h += `<section style="display:flex;flex-direction:column;gap:8px"><h3 class="h3 disp">Commentaires <small>· ${cs.length}</small></h3>`;
+  if (cs.length) h += `<div class="box">${cs.map(m => `<div class="cmt"><div class="ch"><b>${esc(nameOf(ps[m.id]))}</b><span>${esc(when(m.at))}</span>${m.id === S.me ? `<button class="link" data-cdel="${b.id}|${m.i}" style="padding:0;margin-left:auto">Supprimer</button>` : ''}</div><p>${esc(m.t)}</p></div>`).join('')}</div>`;
+  h += `<div class="cform"><textarea class="field" id="cmt" maxlength="500" rows="2" placeholder="Un avis, un souvenir de concert…"></textarea><button class="btn" data-csend="${b.id}">Envoyer</button></div></section>`;
+  return h + `</div></div>`;
+}
+
+function sheetProfile() {
+  const ds = Array.isArray(S.mine.days) ? S.mine.days : DK;
+  const link = APP_URL + '#t=' + S.token;
+  return `<div class="sheet" role="dialog" aria-label="Mon profil"><header class="hd"><div class="hd-top"><div class="hd-title"><span class="gothic">Hellfest 2027</span><h1 class="disp">Mon profil</h1></div><button class="round" data-act="close" aria-label="Fermer">${I.xs}</button></div></header>
+  <div class="sheet-body">
+    <label style="display:flex;flex-direction:column;gap:6px"><span class="h3 disp">Mon prénom</span><input class="field" id="pseudo" maxlength="24" value="${esc(S.mine.pseudo)}" autocomplete="nickname"></label>
+    <div style="display:flex;flex-direction:column;gap:8px"><span class="h3 disp">Mes jours au Hellfest</span><div class="chips">${DK.map(k => `<button class="chip" data-myday="${k}" aria-pressed="${ds.includes(k)}">${DAYS[k][0]}</button>`).join('')}</div><p class="bio" style="font-size:13px;color:var(--dim)">Absent un jour ? Ton avis reste visible, mais tu ne comptes pas dans les teams de ce jour-là.</p></div>
+    <div style="display:flex;flex-direction:column;gap:8px"><span class="h3 disp">Mes genres</span><p class="bio" style="font-size:14px">${(S.mine.g || []).length ? esc(PICK.filter((x, i) => S.mine.g.includes(i)).map(x => x[0]).join(', ')) : 'Aucun choisi'}</p><button class="btn ghost" data-act="gedit-profile" style="align-self:flex-start">Modifier mes genres</button></div>
+    <div style="display:flex;flex-direction:column;gap:8px"><span class="h3 disp">Changer de téléphone</span><p class="bio" style="font-size:13.5px;color:var(--dim)">Ouvre ce lien perso sur ton autre appareil pour y retrouver tes votes. Garde-le pour toi : il donne accès à ton profil.</p><button class="btn ghost" data-act="copylink" data-link="${esc(link)}" style="align-self:flex-start">Copier mon lien perso</button></div>
+    <p class="bio" style="font-size:12.5px;color:var(--mute)">Running order estimé, pas encore officiel. Présentations rédigées par Claude, à vérifier.</p>
+  </div></div>`;
+}
+
+function gateHtml() {
+  return `<div class="gate"><span class="gothic" style="font-size:30px">Hellfest 2027</span><h1 class="disp">Le baromètre</h1><p>Qui va voir quoi, entre potes. Entre le code partagé dans le groupe WhatsApp.</p>
+  <input class="field" id="gcode" autocomplete="off" autocapitalize="characters" placeholder="Code d'accès" aria-label="Code d'accès"><p class="err" id="gerr">${esc(S.gateErr)}</p><button class="btn" data-act="gok-code">Entrer</button></div>`;
+}
+function nameHtml() {
+  return `<div class="gate"><span class="gothic" style="font-size:30px">Hellfest 2027</span><h1 class="disp">Ton prénom</h1><p>C'est ce que tes potes verront à côté de tes votes.</p>
+  <input class="field" id="fname" maxlength="24" autocomplete="nickname" placeholder="ex. Max" value="${esc(S.mine.pseudo)}" aria-label="Ton prénom"><button class="btn" data-act="name-ok">C'est parti</button>
+  <p class="bio" style="font-size:13px;color:var(--dim)">Tu as déjà voté sur un autre téléphone ? Ouvre ton lien perso (Mon profil > Changer de téléphone) au lieu de recommencer.</p></div>`;
+}
+
+// ---------- Rendu ----------
+function route() {
+  if (!S.code) S.step = 'code';
+  else if (!S.loaded && !S.bands.length) S.step = 'loading';
+  else if (!S.mine.pseudo.trim()) S.step = 'name';
+  else S.step = null;
+}
+function render() {
+  route();
+  const root = $('#root');
+  if (S.step === 'code') { root.innerHTML = gateHtml(); return; }
+  if (S.step === 'loading') { root.innerHTML = `<div class="gate"><span class="gothic" style="font-size:30px">Hellfest 2027</span><p>${S.offline ? "Pas de réseau. L'appli a besoin d'une connexion au premier lancement." : 'Chargement…'}</p>${S.offline ? '<button class="btn" data-act="retry">Réessayer</button>' : ''}</div>`; return; }
+  if (S.step === 'name') { root.innerHTML = nameHtml(); return; }
+  const ps = people();
+  let h = S.offline ? `<div class="offline">Hors ligne : tes votes sont gardés sur ton téléphone et partiront dès que ça capte.</div>` : '';
+  h += `<div class="app">`;
+  h += S.tab === 'decouvrir' ? viewDecouvrir(ps) : S.tab === 'programme' ? viewProgramme(ps) : S.tab === 'barometre' ? viewBarometre(ps) : viewPourtoi(ps);
+  h += `</div>` + tabbar();
+  if (S.open) h += sheetBand(ps);
+  else if (S.profile) h += sheetProfile();
+  root.innerHTML = h;
+  document.body.style.overflow = S.open || S.profile ? 'hidden' : '';
+}
+// rendu sans casser une saisie en cours
+function softRender() {
+  const ae = document.activeElement;
+  if (ae && (ae.tagName === 'TEXTAREA' || ae.tagName === 'INPUT') && ae.value) { S.pending = true; return; }
+  const sh = document.querySelector('.sheet'), top = sh ? sh.scrollTop : 0;
+  render();
+  const sh2 = document.querySelector('.sheet'); if (sh2) sh2.scrollTop = top;
+}
+document.addEventListener('focusout', () => { if (S.pending) setTimeout(() => { const ae = document.activeElement; if (!(ae && ae.value)) { S.pending = false; softRender(); } }, 200); });
+
+let toastT = null;
+function toast(msg) {
+  let t = document.querySelector('.toast'); if (!t) { t = document.createElement('div'); t.className = 'toast'; document.body.appendChild(t); }
+  t.textContent = msg; clearTimeout(toastT); toastT = setTimeout(() => t.remove(), 2200);
+}
+const vib = () => { try { navigator.vibrate && navigator.vibrate(8); } catch (e) {} };
+
+// ---------- Actions ----------
+async function tryCode(c) {
+  c = String(c || '').trim(); if (!c) return;
+  const btn = document.querySelector('[data-act="gok-code"]'); if (btn) { btn.disabled = true; btn.textContent = 'Vérification…'; }
+  S.code = c;
+  try {
+    const d = await apiGet('boot');
+    ls.set('hf27-code', c); S.gateErr = '';
+    setBands(d.concerts); setAll(d.all); ls.set('hf27-cache', { concerts: d.concerts, all: d.all, at: Date.now() });
+    S.loaded = true; render();
+  } catch (e) {
+    S.code = ''; S.gateErr = isCodeErr(e) ? 'Code incorrect.' : 'Connexion impossible, réessaie.'; render();
+  }
+}
+function setVote(id, k, toggle) {
+  if (toggle && S.mine.v[id] === k) delete S.mine.v[id]; else S.mine.v[id] = k;
+  vib(); queueSave();
+}
+
+document.addEventListener('click', e => {
+  const t = e.target.closest('button,[data-open]'); if (!t) return;
+  const d = t.dataset;
+  if (d.tab) { S.tab = d.tab; S.open = null; S.profile = false; S.editG = false; ls.set('hf27-tab', S.tab); render(); scrollTo(0, 0); return; }
+  if (d.day) { S.day = d.day; S.q = ''; S.searching = false; ls.set('hf27-day', S.day); render(); return; }
+  if (d.view) { S.view = d.view; render(); return; }
+  if ('filter' in d) { S.filter = d.filter; render(); return; }
+  if ('stage' in d) { S.stage = d.stage; render(); return; }
+  if ('bfilter' in d) { S.bfilter = d.bfilter; render(); return; }
+  if (d.open) { S.open = d.open; S.profile = false; render(); const sh = $('.sheet'); if (sh) sh.scrollTop = 0; return; }
+  if (d.tri) { const id = t.parentElement.dataset.id; S.mine.v[id] = d.tri; S.hist.push(id); if (S.hist.length > 30) S.hist.shift(); vib(); queueSave(); render(); scrollTo(0, 0); return; }
+  if (d.skip) { S.skipped.add(d.skip); render(); return; }
+  if (d.v && t.closest('.myvote')) { setVote(t.closest('.myvote').dataset.id, d.v, true); softRender(); return; }
+  if (d.quick) { setVote(d.quick, 'y', false); toast('Ajouté à tes envies'); render(); return; }
+  if (d.g) { t.setAttribute('aria-pressed', t.getAttribute('aria-pressed') !== 'true'); return; }
+  if (d.myday) { const ds = new Set(Array.isArray(S.mine.days) ? S.mine.days : DK); ds.has(d.myday) ? ds.delete(d.myday) : ds.add(d.myday); S.mine.days = DK.filter(k => ds.has(k)); queueSave(); softRender(); return; }
+  if (d.tedit) { S.editTeam = d.tedit; render(); const i = $('#tname'); if (i) { i.focus(); i.select(); } return; }
+  if (d.tsave) { const nm = ($('#tname') || {}).value || ''; S.teamNames = Object.assign({}, S.teamNames, { [d.tsave]: nm.trim().slice(0, 40) }); S.editTeam = null; render(); saveTeams(); return; }
+  if (d.csend) { const ta = $('#cmt'); const txt = (ta && ta.value || '').trim().slice(0, 500); if (!txt) return; S.mine.c = S.mine.c || {}; S.mine.c[d.csend] = [...(S.mine.c[d.csend] || []), { t: txt, at: Date.now() }]; ta.value = ''; S.pending = false; queueSave(); softRender(); return; }
+  if (d.cdel) { const [id, i] = d.cdel.split('|'); if (S.mine.c && Array.isArray(S.mine.c[id])) { S.mine.c[id] = S.mine.c[id].filter((_, k) => k !== +i); if (!S.mine.c[id].length) delete S.mine.c[id]; queueSave(); softRender(); } return; }
+  switch (d.act) {
+    case 'close': S.open = null; S.profile = false; render(); return;
+    case 'profile': S.profile = true; render(); return;
+    case 'search': S.searching = !S.searching; if (!S.searching) S.q = ''; render(); if (S.searching) { const q = $('#q'); q && q.focus(); } return;
+    case 'search-off': S.searching = false; S.q = ''; render(); return;
+    case 'undo': { const id = S.hist.pop(); if (id) { delete S.mine.v[id]; S.skipped.delete(id); queueSave(); render(); } return; }
+    case 'gedit': S.editG = true; render(); scrollTo(0, 0); return;
+    case 'gedit-profile': S.profile = false; S.tab = 'decouvrir'; S.editG = true; render(); scrollTo(0, 0); return;
+    case 'gok': case 'gskip': {
+      const chosen = d.act === 'gok' ? [...document.querySelectorAll('#gpick [aria-pressed=true]')].map(b => +b.dataset.g) : (Array.isArray(S.mine.g) ? S.mine.g : []);
+      S.mine.g = chosen; S.editG = false; queueSave(); render(); scrollTo(0, 0); return;
+    }
+    case 'gok-code': tryCode(($('#gcode') || {}).value); return;
+    case 'name-ok': { const v = (($('#fname') || {}).value || '').trim().slice(0, 24); if (!v) { $('#fname').focus(); return; } S.mine.pseudo = v; queueSave(); render(); return; }
+    case 'copylink': {
+      const l = d.link;
+      (navigator.clipboard ? navigator.clipboard.writeText(l) : Promise.reject()).then(() => toast('Lien copié')).catch(() => { prompt('Copie ce lien :', l); });
+      return;
+    }
+    case 'retry': S.offline = false; render(); boot(); return;
+  }
+});
+document.addEventListener('input', e => {
+  if (e.target.id === 'q') { S.q = e.target.value.trim(); const c = $('#content'); if (c) c.innerHTML = progList(people()); document.querySelectorAll('[data-day]').forEach(b => b.setAttribute('aria-selected', b.dataset.day === S.day && !S.q)); }
+  if (e.target.id === 'pseudo') { const v = e.target.value.slice(0, 24); if (v.trim()) { S.mine.pseudo = v; queueSave(); } }
+});
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Enter') return;
+  if (e.target.id === 'gcode') tryCode(e.target.value);
+  if (e.target.id === 'fname') { const b = document.querySelector('[data-act="name-ok"]'); b && b.click(); }
+  if (e.target.id === 'tname') { const b = document.querySelector('[data-tsave]'); b && b.click(); }
+  if (e.target.id === 'q') e.target.blur();
+});
+addEventListener('popstate', () => { if (S.open || S.profile) { S.open = null; S.profile = false; render(); } });
+
+// ---------- Démarrage ----------
+(function start() {
+  const c = ls.get('hf27-cache', null);
+  if (c && S.code) { try { setBands(c.concerts); setAll(c.all); } catch (e) {} }
+  render();
+  if (S.code) boot();
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+})();
