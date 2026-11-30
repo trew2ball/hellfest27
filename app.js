@@ -212,7 +212,7 @@ function affinity(a, b) {
 const prefKeys = () => new Set((Array.isArray(S.mine.g) ? S.mine.g : []).flatMap(i => PICK[i] ? PICK[i][1] : []));
 function triOrder() {
   const pk = prefKeys(), hasPop = S.bands.some(b => b.pop);
-  const w = b => (hasPop ? b.pop : (b.t1 - b.t0)) + ((S.gk[b.id] || []).some(k => pk.has(k)) ? (hasPop ? 25 : 40) : 0);
+  const w = b => (/very special guest/i.test(b.n) ? -999 : 0) + (hasPop ? b.pop : (b.t1 - b.t0)) + ((S.gk[b.id] || []).some(k => pk.has(k)) ? (hasPop ? 25 : 40) : 0);
   return [...S.bands].sort((a, b) => w(b) - w(a) || b.t0 - a.t0);
 }
 function concTeam(b) { const ks = S.gk[b.id] || []; const k = PRIO.find(p => ks.includes(p)); return k ? TEAM_CONC[k] : 'La team ' + b.n; }
@@ -304,7 +304,7 @@ function viewDecouvrir(ps) {
 function viewProgramme(ps) {
   const acts = `<div class="hd-actions"><button class="round" data-act="search" aria-label="Rechercher un groupe">${I.search}</button>${meBtn()}</div>`;
   let extra = '';
-  if (S.searching) extra += `<div class="search">${I.search}<input id="q" type="search" placeholder="Chercher un groupe" value="${esc(S.q)}" autocomplete="off" aria-label="Chercher un groupe"><button class="link" data-act="search-off" style="padding:6px">OK</button></div>`;
+  if (S.searching) extra += `<div class="search">${I.search}<input id="q" type="search" placeholder="Groupe ou genre (ex. doom)" value="${esc(S.q)}" autocomplete="off" aria-label="Chercher un groupe"><button class="link" data-act="search-off" style="padding:6px">OK</button></div>`;
   if (S.plan) extra += `<div class="seg"><button data-view="liste" aria-selected="${S.view === 'liste'}">Liste</button><button data-view="plan" aria-selected="${S.view === 'plan'}">Plan de la bande</button></div>`;
   extra += daySeg();
   if (S.view !== 'plan') {
@@ -316,7 +316,7 @@ function viewProgramme(ps) {
 }
 function progList(ps) {
   const qq = slug(S.q);
-  let list = S.bands.filter(b => (qq ? b.id.includes(qq) : b.d === S.day) && (!S.stage || b.s === S.stage));
+  let list = S.bands.filter(b => (qq ? (b.id.includes(qq) || slug(b.g).includes(qq)) : b.d === S.day) && (!S.stage || b.s === S.stage));
   if (S.filter === 'todo') list = list.filter(b => !S.mine.v[b.id]);
   if (S.filter === 'mine') list = list.filter(b => S.mine.v[b.id] === 's' || S.mine.v[b.id] === 'y');
   if (!list.length) return `<p class="empty">${qq ? 'Aucun groupe trouvé.' : 'Aucun concert avec ces filtres.'}</p>`;
