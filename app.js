@@ -263,7 +263,11 @@ function bandRow(b, ps, right, extra) {
 }
 function linksHtml(b) {
   const q = encodeURIComponent(b.n), A = (u, l, c) => `<a href="${esc(u)}" target="_blank" rel="noopener"${c ? ` class="${c}"` : ''}>${l}</a>`;
-  let h = b.pl ? A(b.pl, I.play + 'Setlist', 'play') : b.yt ? A(b.yt, I.play + 'Teaser', 'play') : A('https://open.spotify.com/search/' + q, I.play + 'Spotify', 'play');
+  // sur téléphone, on ouvre directement l'appli Spotify (lecture complète avec le compte de chacun)
+  const mobile = /iP(hone|ad|od)|Android/.test(navigator.userAgent);
+  const pm = b.pl.match(/open\.spotify\.com\/(playlist|album|artist)\/([A-Za-z0-9]+)/);
+  const plUrl = mobile && pm ? `spotify:${pm[1]}:${pm[2]}` : b.pl;
+  let h = b.pl ? `<a href="${esc(plUrl)}"${mobile ? '' : ' target="_blank" rel="noopener"'} class="play">${I.play}Ouvrir dans Spotify</a>` : b.yt ? A(b.yt, I.play + 'Teaser', 'play') : A('https://open.spotify.com/search/' + q, I.play + 'Spotify', 'play');
   if (b.pl && b.yt) h += A(b.yt, 'YouTube');
   if (b.ma) h += A(b.ma, 'Metal Archives');
   if (b.wiki) h += A(b.wiki, 'Wikipédia');
