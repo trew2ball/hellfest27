@@ -112,7 +112,7 @@ function setAll(all) {
         S.mine = { pseudo: typeof x.pseudo === 'string' ? x.pseudo : S.mine.pseudo, v: x.v && typeof x.v === 'object' ? x.v : {}, g: Array.isArray(x.g) ? x.g.filter(i => Number.isInteger(i) && PICK[i]) : S.mine.g, days: Array.isArray(x.days) ? x.days.filter(k => DAYS[k]) : null, c: x.c && typeof x.c === 'object' ? x.c : {} };
         ls.set('hf27-mine', S.mine);
       }
-    } else next[v.id] = x;
+    } else if (!x.merged && ((typeof x.pseudo === 'string' && x.pseudo.trim()) || (x.v && Object.keys(x.v).length))) next[v.id] = x;
   }
   S.all = next;
   S.teamNames = all.teams || {};
@@ -450,7 +450,7 @@ function sheetProfile() {
     <label style="display:flex;flex-direction:column;gap:6px"><span class="h3 disp">Mon prénom</span><input class="field" id="pseudo" maxlength="24" value="${esc(S.mine.pseudo)}" autocomplete="nickname"></label>
     <div style="display:flex;flex-direction:column;gap:8px"><span class="h3 disp">Mes jours au Hellfest</span><div class="chips">${DK.map(k => `<button class="chip" data-myday="${k}" aria-pressed="${ds.includes(k)}">${DAYS[k][0]}</button>`).join('')}</div><p class="bio" style="font-size:13px;color:var(--dim)">Absent un jour ? Ton avis reste visible, mais tu ne comptes pas dans les teams de ce jour-là.</p></div>
     <div style="display:flex;flex-direction:column;gap:8px"><span class="h3 disp">Mes genres</span><p class="bio" style="font-size:14px">${(S.mine.g || []).length ? esc(PICK.filter((x, i) => S.mine.g.includes(i)).map(x => x[0]).join(', ')) : 'Aucun choisi'}</p><button class="btn ghost" data-act="gedit-profile" style="align-self:flex-start">Modifier mes genres</button></div>
-    <div style="display:flex;flex-direction:column;gap:8px"><span class="h3 disp">Changer de téléphone</span><p class="bio" style="font-size:13.5px;color:var(--dim)">Ouvre ce lien perso sur ton autre appareil pour y retrouver tes votes. Garde-le pour toi : il donne accès à ton profil.</p><button class="btn ghost" data-act="copylink" data-link="${esc(link)}" style="align-self:flex-start">Copier mon lien perso</button></div>
+    <div style="display:flex;flex-direction:column;gap:8px"><span class="h3 disp">Changer de téléphone</span><p class="bio" style="font-size:13.5px;color:var(--dim)">Ouvre ce lien perso sur ton autre appareil pour y retrouver tes votes. Garde-le pour toi : il donne accès à ton profil.</p><button class="btn ghost" data-act="copylink" data-link="${esc(link)}" style="align-self:flex-start">Copier mon lien perso</button>${recoverHtml()}</div>
     ${notifSection()}
     <p class="bio" style="font-size:12.5px;color:var(--mute)">Running order estimé, pas encore officiel. Présentations rédigées par Claude, à vérifier.</p>
   </div></div>`;
@@ -463,7 +463,31 @@ function gateHtml() {
 function nameHtml() {
   return `<div class="gate"><span class="gothic" style="font-size:30px">Hellfest 2027</span><h1 class="disp">Ton prénom</h1><p>C'est ce que tes potes verront à côté de tes votes.</p>
   <input class="field" id="fname" maxlength="24" autocomplete="nickname" placeholder="ex. Max" value="${esc(S.mine.pseudo)}" aria-label="Ton prénom"><button class="btn" data-act="name-ok">C'est parti</button>
-  <p class="bio" style="font-size:13px;color:var(--dim)">Tu as déjà voté sur un autre téléphone ? Ouvre ton lien perso (Mon profil > Changer de téléphone) au lieu de recommencer.</p></div>`;
+  ${isIOS && !standalone() ? `<p class="bio" style="font-size:13px;color:var(--gold)">Sur iPhone, installe d'abord l'appli (Partager > Sur l'écran d'accueil) et vote depuis l'icône : Safari et l'icône ne partagent pas tes votes.</p>` : ''}
+  ${recoverHtml()}</div>`;
+}
+function recoverHtml() {
+  return `<div style="display:flex;flex-direction:column;gap:8px;margin-top:6px"><span class="bio" style="font-size:13.5px;color:var(--dim)">Déjà un profil dans Safari ou sur un autre téléphone ? Là-bas : Mon profil > Copier mon lien perso, puis colle-le ici.</span><div class="cform"><input class="field" id="rlink" placeholder="Colle ton lien perso" autocomplete="off" aria-label="Lien perso"><button class="btn ghost" data-act="recover">Récupérer</button></div></div>`;
+}
+// fusionne le profil courant dans celui du lien perso, puis vide l'ancien
+async function recover(raw) {
+  const m = String(raw || '').match(/(?:t=)?([A-Za-z0-9]{20,64})\s*$/);
+  if (!m) { toast('Lien perso non reconnu'); return; }
+  const tok = m[1];
+  if (tok === S.token) { toast("C'est déjà ce profil"); return; }
+  const old = JSON.parse(JSON.stringify(S.mine)), oldTok = S.token;
+  try {
+    const hadData = Object.keys(old.v || {}).length || Object.keys(old.c || {}).length;
+    if (hadData) await apiPost({ api: 'save', token: oldTok, json: JSON.stringify({ pseudo: '', v: {}, c: {}, merged: true, at: Date.now() }) });
+    S.token = tok; ls.set('hf27-token', tok); S.dirty = false; ls.set('hf27-dirty', false);
+    S.mine = { pseudo: '', v: {}, g: null, days: null, c: {} };
+    setAll(await apiGet('all'));
+    S.mine.v = Object.assign({}, S.mine.v, old.v || {});
+    for (const [id, arr] of Object.entries(old.c || {})) S.mine.c[id] = [...(S.mine.c[id] || []), ...arr];
+    if (!S.mine.pseudo) S.mine.pseudo = old.pseudo || '';
+    if (S.mine.g == null) S.mine.g = old.g; if (!S.mine.days) S.mine.days = old.days;
+    S.profile = false; queueSave(); nSync(); render(); toast('Profil récupéré');
+  } catch (e) { toast('Échec, vérifie le lien et ta connexion'); }
 }
 
 // ---------- Notifications (OneSignal) ----------
@@ -638,6 +662,7 @@ document.addEventListener('click', e => {
       return;
     }
     case 'retry': S.offline = false; render(); boot(); return;
+    case 'recover': recover(($('#rlink') || {}).value); return;
     case 'notif-on': nEnable(); return;
     case 'notif-off': nDisable(); return;
     case 'digest': N.digest = !N.digest; ls.set('hf27-digest', N.digest); nSync(); softRender(); return;
