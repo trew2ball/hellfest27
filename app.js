@@ -152,6 +152,9 @@ async function refresh() {
   if (!S.code || document.visibilityState !== 'visible' || S.saving) return;
   try {
     const all = await apiGet('all');
+    const sig = JSON.stringify(all);
+    if (sig === S.lastSig && !S.offline) { if (S.dirty) flush(); return; } // rien n'a changé : pas de redessin
+    S.lastSig = sig;
     setAll(all); S.offline = false;
     const c = ls.get('hf27-cache', null); if (c) { c.all = all; ls.set('hf27-cache', c); }
     if (S.dirty) flush();
