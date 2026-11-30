@@ -112,7 +112,7 @@ function setAll(all) {
         S.mine = { pseudo: typeof x.pseudo === 'string' ? x.pseudo : S.mine.pseudo, v: x.v && typeof x.v === 'object' ? x.v : {}, g: Array.isArray(x.g) ? x.g.filter(i => Number.isInteger(i) && PICK[i]) : S.mine.g, days: Array.isArray(x.days) ? x.days.filter(k => DAYS[k]) : null, c: x.c && typeof x.c === 'object' ? x.c : {} };
         ls.set('hf27-mine', S.mine);
       }
-    } else if (!x.merged && ((typeof x.pseudo === 'string' && x.pseudo.trim()) || (x.v && Object.keys(x.v).length))) next[v.id] = x;
+    } else if (!x.merged && ((x.v && Object.keys(x.v).length) || (x.c && Object.keys(x.c).length))) next[v.id] = x;
   }
   S.all = next;
   S.teamNames = all.teams || {};
@@ -452,6 +452,7 @@ function sheetProfile() {
     <div style="display:flex;flex-direction:column;gap:8px"><span class="h3 disp">Mes genres</span><p class="bio" style="font-size:14px">${(S.mine.g || []).length ? esc(PICK.filter((x, i) => S.mine.g.includes(i)).map(x => x[0]).join(', ')) : 'Aucun choisi'}</p><button class="btn ghost" data-act="gedit-profile" style="align-self:flex-start">Modifier mes genres</button></div>
     <div style="display:flex;flex-direction:column;gap:8px"><span class="h3 disp">Changer de téléphone</span><p class="bio" style="font-size:13.5px;color:var(--dim)">Ouvre ce lien perso sur ton autre appareil pour y retrouver tes votes. Garde-le pour toi : il donne accès à ton profil.</p><button class="btn ghost" data-act="copylink" data-link="${esc(link)}" style="align-self:flex-start">Copier mon lien perso</button>${recoverHtml()}</div>
     ${notifSection()}
+    <div style="display:flex;flex-direction:column;gap:6px"><button class="link" data-act="delete-me" style="align-self:flex-start;padding:4px 0;color:var(--red-hi)">Supprimer mon profil</button></div>
     <p class="bio" style="font-size:12.5px;color:var(--mute)">Running order estimé, pas encore officiel. Présentations rédigées par Claude, à vérifier.</p>
   </div></div>`;
 }
@@ -468,6 +469,15 @@ function nameHtml() {
 }
 function recoverHtml() {
   return `<div style="display:flex;flex-direction:column;gap:8px;margin-top:6px"><span class="bio" style="font-size:13.5px;color:var(--dim)">Déjà un profil dans Safari ou sur un autre téléphone ? Là-bas : Mon profil > Copier mon lien perso, puis colle-le ici.</span><div class="cform"><input class="field" id="rlink" placeholder="Colle ton lien perso" autocomplete="off" aria-label="Lien perso"><button class="btn ghost" data-act="recover">Récupérer</button></div></div>`;
+}
+async function deleteMe() {
+  if (!confirm('Supprimer ton profil, tes votes et tes commentaires ? Ça ne peut pas être annulé.')) return;
+  try {
+    await apiPost({ api: 'save', json: JSON.stringify({ pseudo: '', v: {}, c: {}, merged: true, at: Date.now() }) });
+    try { const OS = await Promise.race([loadOneSignal(), new Promise((_, r) => setTimeout(r, 3000))]); await OS.logout(); } catch (e) {}
+    ['hf27-token', 'hf27-mine', 'hf27-me', 'hf27-dirty'].forEach(k => ls.del(k));
+    location.reload();
+  } catch (e) { toast('Pas de réseau, réessaie plus tard'); }
 }
 // fusionne le profil courant dans celui du lien perso, puis vide l'ancien
 async function recover(raw) {
@@ -663,6 +673,7 @@ document.addEventListener('click', e => {
     }
     case 'retry': S.offline = false; render(); boot(); return;
     case 'recover': recover(($('#rlink') || {}).value); return;
+    case 'delete-me': deleteMe(); return;
     case 'notif-on': nEnable(); return;
     case 'notif-off': nDisable(); return;
     case 'digest': N.digest = !N.digest; ls.set('hf27-digest', N.digest); nSync(); softRender(); return;
@@ -688,6 +699,17 @@ addEventListener('popstate', () => { if (S.open || S.profile) { S.open = null; S
   if (c && S.code) { try { setBands(c.concerts); setAll(c.all); } catch (e) {} }
   render();
   if (S.code) boot();
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js', { scope: './' }).catch(() => {});
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('sw.js', { scope: './' }).then(reg => {
+      document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reg.update().catch(() => {}); });
+    }).catch(() => {});
+    // nouvelle version installée : on recharge (sauf saisie en cours)
+    let reloaded = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (reloaded || !navigator.serviceWorker.controller) return;
+      const ae = document.activeElement; if (ae && ae.value) return;
+      reloaded = true; location.reload();
+    });
+  }
   if (pushSupported() && Notification.permission === 'granted') setTimeout(() => nSync().then(softRender), 1500);
 })();
