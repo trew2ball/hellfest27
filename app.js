@@ -704,9 +704,9 @@ addEventListener('popstate', () => { if (S.open || S.profile) { S.open = null; S
       document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reg.update().catch(() => {}); });
     }).catch(() => {});
     // nouvelle version installée : on recharge (sauf saisie en cours)
-    let reloaded = false;
+    let reloaded = false; const hadSW = !!navigator.serviceWorker.controller;
     navigator.serviceWorker.addEventListener('controllerchange', () => {
-      if (reloaded || !navigator.serviceWorker.controller) return;
+      if (reloaded || !hadSW) return;
       const ae = document.activeElement; if (ae && ae.value) return;
       reloaded = true; location.reload();
     });
