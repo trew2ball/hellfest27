@@ -1,0 +1,22 @@
+name: Résumé des commentaires
+on:
+  schedule:
+    - cron: '0 19 * * *'   # 20 h à Paris l'hiver, 21 h l'été
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Test sans envoyer (oui/non)'
+        default: 'non'
+jobs:
+  digest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: node scripts/digest.mjs
+        env:
+          HF_CODE: ${{ secrets.HF_CODE }}
+          ONESIGNAL_API_KEY: ${{ secrets.ONESIGNAL_API_KEY }}
+          DRY_RUN: ${{ github.event.inputs.dry_run == 'oui' && '1' || '' }}

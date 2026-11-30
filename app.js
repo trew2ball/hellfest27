@@ -141,6 +141,7 @@ async function boot() {
     ls.set('hf27-cache', { concerts: d.concerts, all: d.all, at: Date.now() });
     S.loaded = true; S.offline = false;
     if (S.dirty) flush();
+    nSync();
   } catch (e) {
     if (isCodeErr(e)) { S.code = ''; ls.set('hf27-code', ''); S.gateErr = 'Le code a changé : demande le nouveau dans le groupe.'; }
     else S.offline = true;
@@ -348,7 +349,7 @@ function planHtml(ps) {
 
 function viewBarometre(ps) {
   const ids = Object.keys(ps);
-  let h = `<div class="sticky">` + header('Baromètre', `<span class="hd-meta">${plural(ids.length, 'pote')}</span>`, daySeg()) + `</div>`;
+  let h = `<div class="sticky">` + header('Baromètre', `<span class="hd-meta">${plural(ids.length, 'pote')}</span>`, daySeg()) + `</div>` + notifCard();
   // teams de goûts
   const ts = fixedTeams(ps);
   h += `<section style="display:flex;flex-direction:column;gap:8px;margin-top:8px"><h2 class="h2 disp">Les teams</h2>`;
@@ -450,6 +451,7 @@ function sheetProfile() {
     <div style="display:flex;flex-direction:column;gap:8px"><span class="h3 disp">Mes jours au Hellfest</span><div class="chips">${DK.map(k => `<button class="chip" data-myday="${k}" aria-pressed="${ds.includes(k)}">${DAYS[k][0]}</button>`).join('')}</div><p class="bio" style="font-size:13px;color:var(--dim)">Absent un jour ? Ton avis reste visible, mais tu ne comptes pas dans les teams de ce jour-là.</p></div>
     <div style="display:flex;flex-direction:column;gap:8px"><span class="h3 disp">Mes genres</span><p class="bio" style="font-size:14px">${(S.mine.g || []).length ? esc(PICK.filter((x, i) => S.mine.g.includes(i)).map(x => x[0]).join(', ')) : 'Aucun choisi'}</p><button class="btn ghost" data-act="gedit-profile" style="align-self:flex-start">Modifier mes genres</button></div>
     <div style="display:flex;flex-direction:column;gap:8px"><span class="h3 disp">Changer de téléphone</span><p class="bio" style="font-size:13.5px;color:var(--dim)">Ouvre ce lien perso sur ton autre appareil pour y retrouver tes votes. Garde-le pour toi : il donne accès à ton profil.</p><button class="btn ghost" data-act="copylink" data-link="${esc(link)}" style="align-self:flex-start">Copier mon lien perso</button></div>
+    ${notifSection()}
     <p class="bio" style="font-size:12.5px;color:var(--mute)">Running order estimé, pas encore officiel. Présentations rédigées par Claude, à vérifier.</p>
   </div></div>`;
 }
@@ -462,6 +464,72 @@ function nameHtml() {
   return `<div class="gate"><span class="gothic" style="font-size:30px">Hellfest 2027</span><h1 class="disp">Ton prénom</h1><p>C'est ce que tes potes verront à côté de tes votes.</p>
   <input class="field" id="fname" maxlength="24" autocomplete="nickname" placeholder="ex. Max" value="${esc(S.mine.pseudo)}" aria-label="Ton prénom"><button class="btn" data-act="name-ok">C'est parti</button>
   <p class="bio" style="font-size:13px;color:var(--dim)">Tu as déjà voté sur un autre téléphone ? Ouvre ton lien perso (Mon profil > Changer de téléphone) au lieu de recommencer.</p></div>`;
+}
+
+// ---------- Notifications (OneSignal) ----------
+const OS_APP = '0874a60c-a3b7-41b6-ab15-309501599583';
+const N = { state: 'off', digest: ls.get('hf27-digest', true), card: ls.get('hf27-ncard', true) };
+const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const standalone = () => window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const pushSupported = () => 'Notification' in window && 'serviceWorker' in navigator && 'PushManager' in window;
+function nStatus() {
+  if (!pushSupported()) return isIOS && !standalone() ? 'install' : 'unsupported';
+  if (Notification.permission === 'denied') return 'denied';
+  return N.state === 'on' ? 'on' : 'off';
+}
+let osReady = null;
+function loadOneSignal() {
+  if (osReady) return osReady;
+  osReady = new Promise((res, rej) => {
+    window.OneSignalDeferred = window.OneSignalDeferred || [];
+    window.OneSignalDeferred.push(async OneSignal => {
+      try {
+        await OneSignal.init({ appId: OS_APP, serviceWorkerPath: 'hellfest27/sw.js', serviceWorkerParam: { scope: '/hellfest27/' }, notifyButton: { enable: false }, allowLocalhostAsSecureOrigin: true });
+        res(OneSignal);
+      } catch (e) { rej(e); }
+    });
+    const s = document.createElement('script'); s.src = 'https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js'; s.defer = true; s.onerror = () => rej(new Error('OS')); document.head.appendChild(s);
+  });
+  return osReady;
+}
+async function nSync() {
+  if (!pushSupported() || Notification.permission !== 'granted' || !S.me) return;
+  try {
+    const OS = await loadOneSignal();
+    await OS.login(S.me);
+    OS.User.addTags({ digest: N.digest ? '1' : '0', prenom: (S.mine.pseudo || '').slice(0, 24) });
+    N.state = OS.User.PushSubscription.optedIn ? 'on' : 'off';
+  } catch (e) {}
+}
+async function nEnable() {
+  if (nStatus() === 'install') { toast("Ajoute d'abord l'appli à l'écran d'accueil"); return; }
+  try {
+    const OS = await loadOneSignal();
+    await OS.Notifications.requestPermission();
+    if (Notification.permission === 'granted') { await OS.User.PushSubscription.optIn(); N.state = 'on'; N.card = false; ls.set('hf27-ncard', false); await nSync(); toast('Notifications activées'); }
+    else toast('Notifications refusées');
+  } catch (e) { toast("Impossible d'activer les notifications"); }
+  softRender();
+}
+async function nDisable() {
+  try { const OS = await loadOneSignal(); await OS.User.PushSubscription.optOut(); } catch (e) {}
+  N.state = 'off'; softRender();
+}
+function notifSection() {
+  const st = nStatus();
+  let body;
+  if (st === 'install') body = `<p class="bio" style="font-size:13.5px;color:var(--dim)">Sur iPhone, ajoute d'abord l'appli à l'écran d'accueil (Safari > Partager > Sur l'écran d'accueil), puis ouvre-la depuis l'icône pour activer les notifications.</p>`;
+  else if (st === 'unsupported') body = `<p class="bio" style="font-size:13.5px;color:var(--dim)">Ce navigateur ne gère pas les notifications.</p>`;
+  else if (st === 'denied') body = `<p class="bio" style="font-size:13.5px;color:var(--dim)">Les notifications sont bloquées pour l'appli. Réactive-les dans les réglages de ton téléphone.</p>`;
+  else if (st === 'on') body = `<p class="bio" style="font-size:14px">Activées : tu reçois les annonces de Rémy.</p><div class="chips"><button class="chip" data-act="digest" aria-pressed="${N.digest}">Résumé des commentaires chaque soir</button></div><button class="link" data-act="notif-off" style="align-self:flex-start;padding:4px 0">Couper toutes les notifications</button>`;
+  else body = `<p class="bio" style="font-size:13.5px;color:var(--dim)">Les annonces de Rémy et, si tu veux, un résumé des commentaires chaque soir.</p><button class="btn" data-act="notif-on" style="align-self:flex-start">Activer les notifications</button>`;
+  return `<div style="display:flex;flex-direction:column;gap:8px"><span class="h3 disp">Notifications</span>${body}</div>`;
+}
+function notifCard() {
+  const st = nStatus();
+  if (!N.card || st === 'on' || st === 'denied' || st === 'unsupported') return '';
+  const txt = st === 'install' ? "Ajoute l'appli à l'écran d'accueil pour recevoir les annonces et le résumé des commentaires." : 'Reçois les annonces et le résumé des commentaires du soir.';
+  return `<div class="card" style="margin:10px 20px 0"><div class="card-body" style="gap:10px"><p class="bio" style="font-size:14px">${txt}</p><div style="display:flex;gap:10px;justify-content:flex-end">${st === 'install' ? '' : '<button class="btn" data-act="notif-on">Activer</button>'}<button class="link" data-act="ncard-off">Plus tard</button></div></div></div>`;
 }
 
 // ---------- Rendu ----------
@@ -570,6 +638,10 @@ document.addEventListener('click', e => {
       return;
     }
     case 'retry': S.offline = false; render(); boot(); return;
+    case 'notif-on': nEnable(); return;
+    case 'notif-off': nDisable(); return;
+    case 'digest': N.digest = !N.digest; ls.set('hf27-digest', N.digest); nSync(); softRender(); return;
+    case 'ncard-off': N.card = false; ls.set('hf27-ncard', false); render(); return;
   }
 });
 document.addEventListener('input', e => {
@@ -591,5 +663,6 @@ addEventListener('popstate', () => { if (S.open || S.profile) { S.open = null; S
   if (c && S.code) { try { setBands(c.concerts); setAll(c.all); } catch (e) {} }
   render();
   if (S.code) boot();
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js', { scope: './' }).catch(() => {});
+  if (pushSupported() && Notification.permission === 'granted') setTimeout(() => nSync().then(softRender), 1500);
 })();
