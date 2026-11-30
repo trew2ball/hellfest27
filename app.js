@@ -576,6 +576,14 @@ function route() {
   else if (!S.mine.pseudo.trim()) S.step = 'name';
   else S.step = null;
 }
+// remplace le contenu sans faire clignoter les photos déjà affichées (on réutilise les mêmes <img>)
+function swapHTML(el, html) {
+  const keep = new Map();
+  el.querySelectorAll('img').forEach(i => { if (i.complete && i.naturalWidth) (keep.get(i.src) || keep.set(i.src, []).get(i.src)).push(i); });
+  el.innerHTML = html;
+  if (!keep.size) return;
+  el.querySelectorAll('img').forEach(n => { const l = keep.get(n.src); if (l && l.length) { const o = l.shift(); o.className = n.className; o.alt = n.alt; n.replaceWith(o); } });
+}
 function render() {
   route();
   const root = $('#root');
@@ -587,14 +595,14 @@ function render() {
   h += `<div class="app">`;
   h += S.tab === 'decouvrir' ? viewDecouvrir(ps) : S.tab === 'programme' ? viewProgramme(ps) : S.tab === 'barometre' ? viewBarometre(ps) : viewPourtoi(ps);
   h += `</div>` + tabbar();
-  root.innerHTML = h;
+  swapHTML(root, h);
   let host = $('#sheet-host'); if (!host) { host = document.createElement('div'); host.id = 'sheet-host'; document.body.appendChild(host); }
   const key = S.open ? 'b:' + S.open : S.profile ? 'profile' : '';
   if (!key) { host.innerHTML = ''; host.dataset.key = ''; }
   else if (key === host.dataset.key && S.open && $('#sd-rest')) {
     const b = S.by[S.open]; $('#sd-vote').innerHTML = myVoteHtml(b); $('#sd-rest').innerHTML = sheetRest(b, ps);
   } else {
-    host.innerHTML = S.open ? sheetBand(ps) : sheetProfile(); host.dataset.key = key;
+    swapHTML(host, S.open ? sheetBand(ps) : sheetProfile()); host.dataset.key = key;
     const sh = host.querySelector('.sheet'); if (sh) sh.scrollTop = 0;
   }
   document.body.style.overflow = key ? 'hidden' : '';
