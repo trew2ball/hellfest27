@@ -60,12 +60,10 @@ function setup() {
 function doGet(e) {
   const p = (e && e.parameter) || {};
   if (p.api) return api_(p.api, p);
-  const t = HtmlService.createTemplateFromFile('Index');
-  t.data = JSON.stringify(buildData_()).replace(/</g, '\\x3c');
-  return t.evaluate()
+  // l'ancienne page Google renvoie vers la nouvelle appli
+  return HtmlService.createHtmlOutput('<meta name="viewport" content="width=device-width, initial-scale=1"><div style="font:18px system-ui,sans-serif;background:#0A0909;color:#EDE6D6;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;text-align:center"><b style="font-size:26px">L\'appli a déménagé</b><span>Le baromètre Hellfest 2027 est maintenant ici :</span><a href="https://trew2ball.github.io/hellfest27/" target="_top" style="background:#C8102E;color:#fff;padding:14px 22px;border-radius:12px;text-decoration:none;font-weight:700">Ouvrir la nouvelle appli</a><span style="font-size:14px;color:#A8998A">trew2ball.github.io/hellfest27</span></div>')
     .setTitle('Hellfest 2027 · le baromètre')
-    .addMetaTag('viewport', 'width=device-width, initial-scale=1')
-    .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+    .addMetaTag('viewport', 'width=device-width, initial-scale=1');
 }
 
 function slug_(s) {
