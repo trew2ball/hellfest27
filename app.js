@@ -405,12 +405,22 @@ function viewPourtoi(ps) {
   return h;
 }
 
+function embedHtml(b) {
+  const m = b.pl.match(/open\.spotify\.com\/(playlist|album|artist)\/([A-Za-z0-9]+)/);
+  if (m) return `<iframe class="embed" title="Setlist de ${esc(b.n)} sur Spotify" src="https://open.spotify.com/embed/${m[1]}/${m[2]}?theme=0" height="352" loading="lazy" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"></iframe>`;
+  const y = b.yt.match(/(?:v=|youtu\.be\/)([A-Za-z0-9_-]{6,})/);
+  if (y) return `<iframe class="embed yt" title="Vidéo de ${esc(b.n)}" src="https://www.youtube-nocookie.com/embed/${y[1]}" loading="lazy" allow="encrypted-media; fullscreen; picture-in-picture" allowfullscreen></iframe>`;
+  return '';
+}
+const myVoteHtml = b => { const v = S.mine.v[b.id]; return `<div class="myvote" role="radiogroup" aria-label="Mon avis" data-id="${b.id}">${['s', 'y', 'm', 'n'].map(k => `<button role="radio" data-v="${k}" aria-checked="${v === k}">${LBL[k]}</button>`).join('')}</div>`; };
+// partie fixe de la fiche (le lecteur Spotify ne doit pas être rechargé)
 function sheetBand(ps) {
   const b = S.by[S.open]; if (!b) { S.open = null; return ''; }
-  const w = whoFor(b, ps), c = clashes(b), v = S.mine.v[b.id];
-  let h = `<div class="sheet" role="dialog" aria-label="${esc(b.n)}">${hero(b, true)}<div class="sheet-body">`;
-  h += `<div class="myvote" role="radiogroup" aria-label="Mon avis" data-id="${b.id}">${['s', 'y', 'm', 'n'].map(k => `<button role="radio" data-v="${k}" aria-checked="${v === k}">${LBL[k]}</button>`).join('')}</div>`;
-  h += bioHtml(b) + linksHtml(b);
+  return `<div class="sheet" role="dialog" aria-label="${esc(b.n)}">${hero(b, true)}<div class="sheet-body"><div id="sd-vote">${myVoteHtml(b)}</div>${bioHtml(b)}${linksHtml(b)}${embedHtml(b)}<div id="sd-rest" style="display:flex;flex-direction:column;gap:16px">${sheetRest(b, ps)}</div></div></div>`;
+}
+function sheetRest(b, ps) {
+  const w = whoFor(b, ps), c = clashes(b);
+  let h = '';
   const list = [...w.s.map(id => [id, 's']), ...w.y.map(id => [id, 'y']), ...w.m.map(id => [id, 'm']), ...w.n.map(id => [id, 'n'])];
   h += `<section style="display:flex;flex-direction:column;gap:8px"><h3 class="h3 disp">Qui y va <small>· ${goers(w)}</small></h3>`;
   h += list.length || w.a.length ? `<div class="box">${list.map(([id, x]) => `<div class="li">${av(id, ps, 'avatar')}<span class="who">${esc(nameOf(ps[id]))}${id === S.me ? ' (toi)' : ''}</span><span class="st ${x}">${LBL[x]}</span></div>`).join('')}${w.a.map(([id, x]) => `<div class="li">${av(id, ps, 'avatar')}<span class="who">${esc(nameOf(ps[id]))}</span><span class="st a">${LBL[x]} · absent ce jour</span></div>`).join('')}</div>` : `<p class="bio none">Personne n'a encore donné son avis.</p>`;
@@ -425,7 +435,7 @@ function sheetBand(ps) {
   h += `<section style="display:flex;flex-direction:column;gap:8px"><h3 class="h3 disp">Commentaires <small>· ${cs.length}</small></h3>`;
   if (cs.length) h += `<div class="box">${cs.map(m => `<div class="cmt"><div class="ch"><b>${esc(nameOf(ps[m.id]))}</b><span>${esc(when(m.at))}</span>${m.id === S.me ? `<button class="link" data-cdel="${b.id}|${m.i}" style="padding:0;margin-left:auto">Supprimer</button>` : ''}</div><p>${esc(m.t)}</p></div>`).join('')}</div>`;
   h += `<div class="cform"><textarea class="field" id="cmt" maxlength="500" rows="2" placeholder="Un avis, un souvenir de concert…"></textarea><button class="btn" data-csend="${b.id}">Envoyer</button></div></section>`;
-  return h + `</div></div>`;
+  return h;
 }
 
 function sheetProfile() {
@@ -469,10 +479,17 @@ function render() {
   h += `<div class="app">`;
   h += S.tab === 'decouvrir' ? viewDecouvrir(ps) : S.tab === 'programme' ? viewProgramme(ps) : S.tab === 'barometre' ? viewBarometre(ps) : viewPourtoi(ps);
   h += `</div>` + tabbar();
-  if (S.open) h += sheetBand(ps);
-  else if (S.profile) h += sheetProfile();
   root.innerHTML = h;
-  document.body.style.overflow = S.open || S.profile ? 'hidden' : '';
+  let host = $('#sheet-host'); if (!host) { host = document.createElement('div'); host.id = 'sheet-host'; document.body.appendChild(host); }
+  const key = S.open ? 'b:' + S.open : S.profile ? 'profile' : '';
+  if (!key) { host.innerHTML = ''; host.dataset.key = ''; }
+  else if (key === host.dataset.key && S.open && $('#sd-rest')) {
+    const b = S.by[S.open]; $('#sd-vote').innerHTML = myVoteHtml(b); $('#sd-rest').innerHTML = sheetRest(b, ps);
+  } else {
+    host.innerHTML = S.open ? sheetBand(ps) : sheetProfile(); host.dataset.key = key;
+    const sh = host.querySelector('.sheet'); if (sh) sh.scrollTop = 0;
+  }
+  document.body.style.overflow = key ? 'hidden' : '';
 }
 // rendu sans casser une saisie en cours
 function softRender() {
@@ -519,7 +536,7 @@ document.addEventListener('click', e => {
   if ('filter' in d) { S.filter = d.filter; render(); return; }
   if ('stage' in d) { S.stage = d.stage; render(); return; }
   if ('bfilter' in d) { S.bfilter = d.bfilter; render(); return; }
-  if (d.open) { S.open = d.open; S.profile = false; render(); const sh = $('.sheet'); if (sh) sh.scrollTop = 0; return; }
+  if (d.open) { S.open = d.open; S.profile = false; render(); return; }
   if (d.tri) { const id = t.parentElement.dataset.id; S.mine.v[id] = d.tri; S.hist.push(id); if (S.hist.length > 30) S.hist.shift(); vib(); queueSave(); render(); scrollTo(0, 0); return; }
   if (d.skip) { S.skipped.add(d.skip); render(); return; }
   if (d.v && t.closest('.myvote')) { setVote(t.closest('.myvote').dataset.id, d.v, true); softRender(); return; }

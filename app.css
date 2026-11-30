@@ -151,3 +151,5 @@ input.field:focus,textarea.field:focus{border-color:var(--red)}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(76px + var(--safe-b));z-index:30;background:var(--s2);border:1px solid var(--line);color:var(--ink);font-size:13px;font-weight:600;padding:8px 14px;border-radius:20px;white-space:nowrap}
 .offline{background:#2A2110;color:#F3DFB2;font-size:12.5px;font-weight:600;text-align:center;padding:6px}
 .gpick{display:flex;flex-wrap:wrap;gap:8px}
+.embed{width:100%;border:0;border-radius:14px;background:var(--s1);display:block}
+.embed.yt{aspect-ratio:16/9;height:auto}
