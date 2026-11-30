@@ -484,7 +484,7 @@ function loadOneSignal() {
     window.OneSignalDeferred = window.OneSignalDeferred || [];
     window.OneSignalDeferred.push(async OneSignal => {
       try {
-        await OneSignal.init({ appId: OS_APP, serviceWorkerPath: 'hellfest27/sw.js', serviceWorkerParam: { scope: '/hellfest27/' }, notifyButton: { enable: false }, allowLocalhostAsSecureOrigin: true });
+        await OneSignal.init({ appId: OS_APP, serviceWorkerPath: 'hellfest27/sw.js', serviceWorkerParam: { scope: '/hellfest27/' }, notifyButton: { enable: false }, welcomeNotification: { title: 'Hellfest 2027 · le baromètre', message: "C'est bon : tu recevras les annonces et le résumé des commentaires." }, allowLocalhostAsSecureOrigin: true });
         res(OneSignal);
       } catch (e) { rej(e); }
     });

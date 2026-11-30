@@ -1,8 +1,8 @@
 /* OneSignal (notifications) partage ce service worker */
 try { importScripts('https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.sw.js'); } catch (e) {}
 /* Service worker : l'appli s'ouvre même sans réseau (les votes passent par localStorage). */
-const V = 'hf27-v4';
-const SHELL = ['./', 'index.html', 'app.css?v=4', 'app.js?v=4', 'extra.js?v=4', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'icons/favicon.png'];
+const V = 'hf27-v5';
+const SHELL = ['./', 'index.html', 'app.css?v=5', 'app.js?v=5', 'extra.js?v=5', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'icons/favicon.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== V).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {
