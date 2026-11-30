@@ -8,6 +8,9 @@
  *   Config   : B1 = code d'accès, B2 = afficher le Plan (OUI/NON)
  */
 
+// Lancer à la main depuis l'éditeur : photos + popularité Spotify
+function lancerSpotify() { fetchSpotify(); }
+
 const SS_ID = '1pOE6aULTs7UAoWNoS5s4opJnbpjyg-LIAQCHrnmD-Ag'; // tableur « Hellfest 2027 – Baromètre (coulisses) »
 const ss_ = () => SpreadsheetApp.openById(SS_ID);
 function say_(m) { try { SpreadsheetApp.getUi().alert(m); } catch (e) { Logger.log(m); } }
