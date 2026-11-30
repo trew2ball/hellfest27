@@ -700,16 +700,11 @@ addEventListener('popstate', () => { if (S.open || S.profile) { S.open = null; S
   render();
   if (S.code) boot();
   if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('sw.js', { scope: './' }).then(reg => {
+    // un seul service worker partagé avec OneSignal : on n'en réenregistre pas un autre s'il existe déjà
+    navigator.serviceWorker.getRegistration('./').then(reg => {
+      if (!reg) return navigator.serviceWorker.register('sw.js', { scope: './' });
       document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reg.update().catch(() => {}); });
     }).catch(() => {});
-    // nouvelle version installée : on recharge (sauf saisie en cours)
-    let reloaded = false; const hadSW = !!navigator.serviceWorker.controller;
-    navigator.serviceWorker.addEventListener('controllerchange', () => {
-      if (reloaded || !hadSW) return;
-      const ae = document.activeElement; if (ae && ae.value) return;
-      reloaded = true; location.reload();
-    });
   }
   if (pushSupported() && Notification.permission === 'granted') setTimeout(() => nSync().then(softRender), 1500);
 })();
