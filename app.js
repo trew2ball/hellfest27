@@ -451,7 +451,8 @@ function viewDecouvrir(ps) {
   if (!cur && left.length) { S.skipped.clear(); cur = left[0]; }
   if (!cur) return h + `<p class="empty">Tu as tout noté. Va voir Tendances et Pour toi.</p>`;
   const w = whoFor(cur, ps), go = [...w.s, ...w.y].filter(id => id !== S.me);
-  h += `<article class="card swcard" data-sw="${cur.id}" data-swk="card"><span class="stamp y">Envie</span><span class="stamp n">Non</span>${hero(cur)}<div class="card-body">${bioHtml(cur)}<div style="display:flex;gap:10px;align-items:center;justify-content:space-between">${linksHtml(cur).replace('class="links"', 'class="links" style="flex:1"')}</div>${go.length ? `<div style="display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--dim);font-weight:600">${avStack(go, ps)}${esc(nameList(go, ps, 3))} ${go.length > 1 ? 'y vont' : 'y va'}</div>` : ''}</div></article>`;
+  const canListen = /open\.spotify\.com\/(playlist|album|artist)\//.test(cur.pl);
+  h += `<article class="card swcard" data-sw="${cur.id}" data-swk="card"><span class="stamp y">Envie</span><span class="stamp n">Non</span>${canListen ? `<button class="listen" data-listen="${cur.id}" aria-label="Écouter ${esc(cur.n)}">${I.play}${S.listen === cur.id ? 'En écoute' : 'Écouter'}</button>` : ''}${hero(cur)}<div class="card-body">${bioHtml(cur)}<div style="display:flex;gap:10px;align-items:center;justify-content:space-between">${linksHtml(cur).replace('class="links"', 'class="links" style="flex:1"')}</div>${go.length ? `<div style="display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--dim);font-weight:600">${avStack(go, ps)}${esc(nameList(go, ps, 3))} ${go.length > 1 ? 'y vont' : 'y va'}</div>` : ''}</div></article>`;
   h += `<div class="votebar" data-id="${cur.id}"><button class="vb" data-tri="n"><span>${I.x}</span>Non</button><button class="vb" data-tri="m"><span>${I.minus}</span>Bof</button><button class="vb y" data-tri="y"><span>${I.heartBig}</span>Envie</button><button class="vb s" data-tri="s"><span>${I.starBig}</span>Immanquable</button></div>`;
   h += `<div style="display:flex;justify-content:center;gap:16px;margin-top:4px">${S.hist.length ? `<button class="link" data-act="undo">Annuler le dernier</button>` : ''}<button class="link" data-skip="${cur.id}">Passer pour l'instant</button><button class="link" data-act="gedit">Mes genres</button></div>`;
   if (done < 3) h += `<p class="hint">Astuce : glisse la carte à droite pour Envie, à gauche pour Non.</p>`;
@@ -546,6 +547,15 @@ function viewBarometre(ps) {
   return h;
 }
 
+// « Max et Julie l'ont en Immanquable · Emeline en Envie »
+function whyTxt(why) {
+  const ls_ = arr => arr.length <= 2 ? arr.join(' et ') : arr.slice(0, 2).join(', ') + ' et ' + plural(arr.length - 2, 'autre');
+  const sN = why.filter(w => w[0] === 's').map(w => w[1]), yN = why.filter(w => w[0] === 'y').map(w => w[1]);
+  const out = [];
+  if (sN.length) out.push(`${ls_(sN)} l'${sN.length > 1 ? 'ont' : 'a'} en Immanquable`);
+  if (yN.length) out.push(sN.length ? `${ls_(yN)} en Envie` : `${ls_(yN)} ${yN.length > 1 ? 'en ont' : 'en a'} envie`);
+  return out.join(' · ');
+}
 function viewPourtoi(ps) {
   let h = header('Pour toi', meBtn());
   const my = S.mine.v || {}, nMine = Object.keys(my).length, pk = prefKeys();
@@ -558,16 +568,16 @@ function viewPourtoi(ps) {
   const friends = Object.keys(S.all).map(id => ({ id, p: S.all[id], a: affinity(my, (S.all[id] && S.all[id].v) || {}) })).filter(f => f.a).sort((x, y) => y.a.pct - x.a.pct);
   const unr = S.bands.filter(b => !my[b.id]);
   const heart = b => `<button class="heart" data-quick="${b.id}" aria-label="Envie de voir ${esc(b.n)}" aria-pressed="false">${I.heartLine}</button>`;
-  const bySim = unr.map(b => { let sc = 0; const why = []; for (const f of friends) { const x = voteOf(f.p, b.id); if (x === 's' || x === 'y') { sc += (f.a.pct / 100) * VAL[x]; why.push((x === 's' ? 'Immanquable pour ' : 'Envie de ') + nameOf(f.p) + ' (' + f.a.pct + ' %)'); } } return { b, sc, why }; }).filter(r => r.sc > 0).sort((a, b) => b.sc - a.sc).slice(0, 10);
+  const bySim = unr.map(b => { let sc = 0; const why = []; for (const f of friends) { const x = voteOf(f.p, b.id); if (x === 's' || x === 'y') { sc += (f.a.pct / 100) * VAL[x]; why.push([x, nameOf(f.p)]); } } return { b, sc, why }; }).filter(r => r.sc > 0).sort((a, b) => b.sc - a.sc).slice(0, 10);
   h += `<section style="margin-top:18px"><h2 class="h2 disp" style="margin-bottom:4px">Conseillés par tes potes</h2>`;
-  h += bySim.length ? bySim.map(r => bandRow(r.b, S.all, heart(r.b), `<span class="why">${esc(r.why.slice(0, 2).join(' · '))}</span>`)).join('') : `<p class="bio" style="margin:0 20px;font-size:13.5px;color:var(--dim)">Ça viendra quand tes potes auront noté.</p>`;
+  h += bySim.length ? bySim.map(r => bandRow(r.b, S.all, heart(r.b), `<span class="why">${esc(whyTxt(r.why))}</span>`)).join('') : `<p class="bio" style="margin:0 20px;font-size:13.5px;color:var(--dim)">Ça viendra quand tes potes auront noté.</p>`;
   h += `</section>`;
   const liked = {}; for (const k of pk) liked[k] = 2;
   for (const id in my) if (my[id] === 's' || my[id] === 'y') for (const k of (S.gk[id] || [])) liked[k] = (liked[k] || 0) + (my[id] === 's' ? 2 : 1);
   const disliked = {}; for (const id in my) if (my[id] === 'n') for (const k of (S.gk[id] || [])) disliked[k] = (disliked[k] || 0) + 1;
   const simIds = new Set(bySim.map(r => r.b.id));
   const byG = unr.filter(b => !simIds.has(b.id)).map(b => { const ks = (S.gk[b.id] || []).filter(k => liked[k]); const sc = ks.reduce((s, k) => s + liked[k] - 0.5 * (disliked[k] || 0), 0); return { b, sc, ks }; }).filter(r => r.sc > 0).sort((a, b) => b.sc - a.sc || (b.b.pop - a.b.pop) || (b.b.t1 - b.b.t0) - (a.b.t1 - a.b.t0)).slice(0, 10);
-  h += `<section style="margin-top:18px"><h2 class="h2 disp" style="margin-bottom:4px">Dans tes genres</h2>`;
+  h += `<section style="margin-top:18px"><h2 class="h2 disp" style="margin-bottom:4px">Dans tes genres, pas encore notés</h2>`;
   h += byG.length ? byG.map(r => bandRow(r.b, S.all, heart(r.b), `<span class="why">Tu aimes ${esc(r.ks.slice(0, 2).map(k => GENRES.find(g => g[0] === k)[1]).join(' et '))}</span>`)).join('') : `<p class="bio" style="margin:0 20px;font-size:13.5px;color:var(--dim)">Mets des Envie et des Immanquable pour que je repère tes genres.</p>`;
   h += `<p style="text-align:center"><button class="link" data-act="gedit">Modifier mes genres</button></p></section>`;
   return h;
@@ -850,6 +860,12 @@ function render() {
     const sh = host.querySelector('.sheet'); if (sh) sh.scrollTop = 0;
   }
   document.body.style.overflow = key ? 'hidden' : '';
+  // mini-lecteur : construit une seule fois par groupe pour ne pas couper la musique
+  let ph = $('#player-host'); if (!ph) { ph = document.createElement('div'); ph.id = 'player-host'; document.body.appendChild(ph); }
+  const lb = S.listen && S.by[S.listen], show = lb && !S.step;
+  if (!show) { if (ph.dataset.id) { ph.innerHTML = ''; ph.dataset.id = ''; } }
+  else if (ph.dataset.id !== lb.id) { const m = lb.pl.match(/open\.spotify\.com\/(playlist|album|artist)\/([A-Za-z0-9]+)/); ph.dataset.id = lb.id; ph.innerHTML = m ? `<div class="player"><iframe title="${esc(lb.n)} sur Spotify" src="https://open.spotify.com/embed/${m[1]}/${m[2]}?theme=0" height="80" allow="autoplay; clipboard-write; encrypted-media" loading="lazy"></iframe><button class="round" data-act="listen-off" aria-label="Fermer le lecteur">${I.xs}</button></div>` : ''; }
+  document.body.classList.toggle('playing', !!show); document.body.classList.toggle('ontop', !!show && S.tab === 'decouvrir' && !key);
 }
 // rendu sans casser une saisie en cours
 function softRender() {
@@ -895,7 +911,7 @@ function voteCard(id, k) { setVote(id, k, false); S.invite = !ls.get('hf27-noinv
 const SW = { el: null, suppress: 0 };
 document.addEventListener('pointerdown', e => {
   const el = e.target.closest('[data-sw]');
-  if (!el || e.button > 0 || e.target.closest('a,iframe,input,textarea,.right,.links')) return;
+  if (!el || e.button > 0 || e.target.closest('a,iframe,input,textarea,.right,.links,.listen')) return;
   Object.assign(SW, { el, x0: e.clientX, y0: e.clientY, dx: 0, on: false });
 });
 document.addEventListener('pointermove', e => {
@@ -953,6 +969,7 @@ document.addEventListener('click', e => {
   if (d.pvote) { const i = d.pvote.lastIndexOf('|'), k = d.pvote.slice(0, i), n = +d.pvote.slice(i + 1); S.mine.pa = S.mine.pa || {}; if (S.mine.pa[k] === n) delete S.mine.pa[k]; else S.mine.pa[k] = n; vib(); queueSave(); softRender(); return; }
   if (d.pdel) { if (!confirm('Supprimer ce sondage ?')) return; S.mine.polls = (S.mine.polls || []).filter(x => x.id !== d.pdel); queueSave(); render(); return; }
   if (d.pclash) { const b = S.by[d.pclash]; if (!b) return; const opts = [b, ...clashes(b)].sort((x, y) => (goers(whoFor(y, people())) - goers(whoFor(x, people())))).slice(0, 4); if (!opts.includes(b)) opts[3] = b; S.pollNew = { q: `${DAYS[b.d][0]} vers ${fmt(b.a)} : on va voir qui ?`, o: opts.map(x => x.n) }; S.open = null; S.friend = null; S.tab = 'barometre'; render(); { const f = document.querySelector('.pform'); f && f.scrollIntoView({ block: 'center' }); } return; }
+  if (d.listen) { S.listen = S.listen === d.listen ? null : d.listen; render(); return; }
   if (d.react) { const i = d.react.lastIndexOf('|'), k = d.react.slice(0, i), e = d.react.slice(i + 1); S.mine.r = S.mine.r || {}; if (S.mine.r[k] === e) delete S.mine.r[k]; else S.mine.r[k] = e; vib(); queueSave(); softRender(); return; }
   if (d.reply) { S.replyTo = d.reply; render(); const ta = $('#cmt'); if (ta) { ta.scrollIntoView({ block: 'center' }); ta.focus(); } return; }
   if (d.bshare) { const b = S.by[d.bshare]; if (b) share(`${b.n} au Hellfest 2027 (${DAYS[b.d][0]}, ${ST[b.s]}). Tu y vas ?`, b.id); return; }
@@ -971,6 +988,7 @@ document.addEventListener('click', e => {
       S.mine.polls = [...(S.mine.polls || []), { id: Date.now().toString(36), q: q.slice(0, 100), o: o.map(x => x.slice(0, 60)), at: Date.now() }].slice(-10);
       S.pollNew = null; queueSave(); toast('Sondage publié'); render(); return;
     }
+    case 'listen-off': S.listen = null; render(); return;
     case 'reply-off': S.replyTo = null; softRender(); return;
     case 'inv-off': S.invite = null; render(); return;
     case 'inv-never': S.invite = null; ls.set('hf27-noinv', true); toast("C'est noté"); render(); return;
