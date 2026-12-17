@@ -268,6 +268,8 @@ function podium(ps) {
     ['public', 'Bon public', id => pc(likes(id).length, nVotes(ps[id])), v => v + " % d'envies"],
     ['difficile', 'Difficile', id => pc(Object.values(ps[id].v || {}).filter(x => x === 'n').length, nVotes(ps[id])), v => v + ' % de non'],
     ['true', 'Plus true que true', id => { const l = likes(id); return l.length >= 5 ? pc(l.filter(b => (S.gk[b.id] || []).some(k => EXTREME.includes(k))).length, l.length) : 0; }, v => v + ' % de ses envies dans l\'extrême'],
+    ['leve', 'Lève-tôt', id => likes(id).filter(b => b.t0 < 15 * 60).length, v => plural(v, 'concert avant 15 h', 'concerts avant 15 h')],
+    ['accomp', 'Accompagnateur', id => Object.values(ps[id].v || {}).filter(x => x === 'm').length, v => plural(v, 'bof solidaire', 'bofs solidaires')],
     ['nuit', 'Couche-tard', id => likes(id).filter(b => b.t0 >= 1440).length, v => plural(v, 'concert après minuit', 'concerts après minuit')],
     ['main', 'Pilier de Mainstage', id => likes(id).filter(b => b.s === 'M1' || b.s === 'M2').length, v => plural(v, 'envie sur les Mainstages', 'envies sur les Mainstages')],
     ['pepite', 'Chasseur de pépites', id => likes(id).filter(b => likedBy[b.id].size === 1).length, v => plural(v, 'groupe que personne d\'autre ne veut voir', 'groupes que personne d\'autre ne veut voir')],
@@ -528,10 +530,40 @@ function sheetFriend() {
   const cap = x => Math.min(x, S.bands.length), lo = cap(L[0]), hi = LV[li + 1] ? cap(LV[li + 1][0]) : S.bands.length;
   const tot = Math.max(1, n), seg = (k, c) => c ? `<span class="vs ${k}" style="flex:${c}"></span>` : '';
   const stat = (lbl, val, sub, style) => `<div class="stat"><span class="sl">${lbl}</span><b class="disp"${style ? ` style="${style}"` : ''}>${val || '—'}</b>${sub ? `<span class="ss">${sub}</span>` : ''}</div>`;
+  // stats détaillées
+  const lb = liked.map(x => x[0]), others = Object.keys(ps).filter(o => o !== id);
+  const affs = others.map(o => [o, affinity(v, (ps[o] && ps[o].v) || {})]).filter(x => x[1]).sort((x, y) => y[1].pct - x[1].pct);
+  const fH = m => Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + String(m % 60).padStart(2, '0') : '');
+  const hrs = DK.map(d => { const iv = lb.filter(b => b.d === d).map(b => [b.t0, b.t1]).sort((x, y) => x[0] - y[0]); let t = 0, a0 = -1, a1 = -1; for (const [x, y] of iv) { if (x > a1) { t += a1 - a0; a0 = x; a1 = y; } else a1 = Math.max(a1, y); } return [d, t + a1 - a0]; }).sort((x, y) => y[1] - x[1]);
+  let clash = 0; for (let i = 0; i < lb.length; i++) for (let j = i + 1; j < lb.length; j++) if (overlaps(lb[i], lb[j])) clash++;
+  const t0s = lb.map(b => b.t0).sort((x, y) => x - y), med = t0s.length ? t0s[Math.floor(t0s.length / 2)] : 0;
+  const rythme = med < 17 * 60 ? 'Lève-tôt' : med >= 22 * 60 ? 'Couche-tard' : 'Plutôt soirée';
+  const alone = b => !others.some(o => ['s', 'y'].includes(voteOf(ps[o], b.id)));
+  const pep = SS.find(alone) || Y.find(alone);
+  const cc = {}; for (const b of lb) { const c = String(b.country || '').split(/[\/,]/)[0].trim(); if (c) cc[c] = (cc[c] || 0) + 1; }
+  const ctry = Object.entries(cc).sort((x, y) => y[1] - x[1])[0];
+  const head = lb.filter(b => b.s === 'M1' || b.s === 'M2' || b.t1 - b.t0 >= 70).length, hp = lb.length ? Math.round(head / lb.length * 100) : 0;
+  const pref = new Set((Array.isArray(p.g) ? p.g : []).flatMap(i => PICK[i] ? PICK[i][1] : []));
+  const open_ = pref.size && lb.length ? Math.round(lb.filter(b => !(S.gk[b.id] || []).some(k => pref.has(k))).length / lb.length * 100) : null;
+  const who = o => o === S.me ? 'toi' : esc(nameOf(ps[o]));
+  const kv = [];
+  if (affs.length) kv.push(['Âme sœur', `<button class="kvlink" data-friend="${affs[0][0]}">${who(affs[0][0])} · ${affs[0][1].pct} %</button>`]);
+  if (affs.length > 1) { const z = affs[affs.length - 1]; kv.push(["À l'opposé", `<button class="kvlink" data-friend="${z[0]}">${who(z[0])} · ${z[1].pct} %</button>`]); }
+  if (lb.length >= 3) {
+    if (hrs[0][1] > 0) kv.push(['Grosse journée', `${fH(hrs[0][1])} de concerts le ${DAYS[hrs[0][0]][0].toLowerCase()}`]);
+    kv.push(['Clashs à trancher', clash ? `${clash} <small>(horaires estimés)</small>` : 'aucun']);
+    kv.push(['Rythme', `${rythme} · envies vers ${fmtM(med)}`]);
+    if (pep) kv.push(['Sa pépite'.replace('Sa', me ? 'Ta' : 'Sa'), `<button class="kvlink" data-open="${pep.id}">${esc(pep.n)}</button>`]);
+    if (ctry) kv.push(['Pays dominant', `${esc(ctry[0])} · ${plural(ctry[1], 'groupe')}`]);
+    kv.push([hp >= 50 ? "Tête d'affiche" : 'Fond de tiroir', `${hp} % de grosses têtes`]);
+    if (open_ != null) kv.push(["Ouverture d'esprit", `${open_} % hors de ses genres`.replace('ses', me ? 'tes' : 'ses')]);
+  }
+  if (M.length) kv.push(['Bof solidaire', plural(M.length, 'concert pour accompagner', 'concerts pour accompagner')]);
   const card = `<div class="pcard">
     <div class="pc-top">${av(id, { [id]: p }, 'avatar big')}<div style="flex:1;min-width:0"><span class="gothic" style="font-size:17px">Hellfest 2027</span><h1 class="disp" style="font-size:34px;line-height:1">${esc(nameOf(p))}</h1></div><button class="round" data-act="close" aria-label="Fermer">${I.xs}</button></div>
     <div class="pc-lvl"><div style="display:flex;justify-content:space-between;align-items:baseline"><b class="disp" style="font-size:22px;color:var(--gold)">${L[1]}</b><span style="font-size:12.5px;color:var(--dim);font-weight:600">${LV[li + 1] && n < S.bands.length ? n + ' / ' + hi + ' · prochain : ' + LV[li + 1][1] : plural(n, 'groupe noté', 'groupes notés')}</span></div><div class="prog"><span style="width:${(hi > lo ? (n - lo) / (hi - lo) * 100 : 100).toFixed(1)}%"></span></div></div>
     <div class="stats">${stat('Genre de prédilection', gName && esc(gName))}${stat('Scène préférée', st && ST[st], '', st ? `color:${SC[st][0]}` : '')}${stat('Jour le plus chargé', dy && DAYS[dy][0], dy ? plural(dyN, 'envie') : '')}${stat('Présent', Array.isArray(p.days) && p.days.length < 4 ? (p.days.length ? DK.filter(k => p.days.includes(k)).map(k => DAYS[k][2]).join(' · ') : 'Aucun jour') : 'Les 4 jours')}</div>
+    ${kv.length ? `<div class="kv">${kv.map(([k, x]) => `<div><span>${k}</span><b>${x}</b></div>`).join('')}</div>` : ''}
     <div><div class="vbar">${seg('s', SS.length)}${seg('y', Y.length)}${seg('m', M.length)}${seg('n', NN.length)}</div><div class="vleg"><span><i class="s"></i>${SS.length} immanquables</span><span><i class="y"></i>${Y.length} envies</span><span><i class="m"></i>${M.length} bof</span><span><i class="n"></i>${NN.length} non</span></div></div>
     ${titles.length ? `<div class="chips wrap">${titles.map(t => `<span class="chip badge"${t.st ? ` style="${stVars(t.st)};color:var(--c);border-color:var(--c);background:transparent"` : ''}>${esc(t.title)}</span>`).join('')}</div>` : ''}
     ${a ? `<p class="bio" style="font-size:14px"><b>${a.pct} % d'affinité</b> avec toi, sur ${a.n} concerts notés en commun.</p>` : !me ? `<p class="bio" style="font-size:13.5px;color:var(--dim)">Pas encore assez de concerts notés en commun avec toi pour une affinité.</p>` : ''}
