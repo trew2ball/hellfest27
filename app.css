@@ -153,3 +153,17 @@ input.field:focus,textarea.field:focus{border-color:var(--red)}
 .gpick{display:flex;flex-wrap:wrap;gap:8px}
 .embed{width:100%;border:0;border-radius:14px;background:var(--s1);display:block}
 .embed.yt{aspect-ratio:16/9;height:auto}
+
+/* lot 1 (17/12/2026) */
+.vb{gap:4px}
+.vb small{font-size:10.5px;font-weight:500;color:var(--mute);line-height:1.15;text-align:center}
+.myvote button{display:flex;flex-direction:column;align-items:center;gap:2px;line-height:1.15}
+.myvote small{font-size:10px;font-weight:500;opacity:.75}
+.clash{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:600;color:var(--red-hi);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.clash svg{flex:none}
+.chips.wrap{flex-wrap:wrap;overflow:visible}
+details.recover summary{cursor:pointer;font-size:13.5px;font-weight:600;color:var(--dim);list-style:none;padding:4px 0}
+details.recover summary::-webkit-details-marker{display:none}
+details.recover summary::after{content:" ▾"}
+details.recover[open] summary::after{content:" ▴"}
+.sec{margin-top:10px}

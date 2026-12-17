@@ -10,9 +10,13 @@ const ST = { M1: 'Mainstage 1', M2: 'Mainstage 2', WZ: 'Warzone', RI: 'Riot', VA
 const STO = Object.keys(ST);
 const SC = { M1: ['#E24B4A', '#501313'], M2: ['#F09595', '#501313'], WZ: ['#EF9F27', '#412402'], RI: ['#FAC775', '#412402'], VA: ['#1D9E75', '#04342C'], AB: ['#5DCAA5', '#04342C'], AL: ['#7F77DD', '#EEEDFE'], FO: ['#AFA9EC', '#26215C'], TE: ['#378ADD', '#E6F1FB'], CR: ['#85B7EB', '#042C53'] };
 const AVC = ['#7F77DD', '#1D9E75', '#EF9F27', '#378ADD', '#E24B4A', '#5DCAA5', '#F09595', '#AFA9EC', '#FAC775', '#85B7EB'];
+const DEFAULT_CODE = 'HELLFEST27'; // le lien suffit pour entrer
+const ADMIN = 'u30f71cd8008a2839'; // Rémy
+const isAdmin = () => S.me === ADMIN;
 const OVER = 10; // minutes de chevauchement tolérées
 const VAL = { s: 3, y: 2, m: 1, n: 0 };
 const LBL = { s: 'Immanquable', y: 'Envie', m: 'Bof', n: 'Non' };
+const SUB = { s: 'je ne le rate pas', y: "j'aime bien", m: 'pour accompagner', n: "je n'irai pas" };
 const PICK = [['Heavy & hard rock', ['heavy', 'hard rock']], ['Thrash', ['thrash']], ['Death & grind', ['death', 'grind']], ['Black', ['black']], ['Doom & sludge', ['doom', 'sludge']], ['Stoner & psyché', ['stoner', 'psych']], ['Punk & ska', ['punk', 'ska']], ['Hardcore', ['hardcore']], ['Metalcore & deathcore', ['metalcore', 'deathcore']], ['Post-rock & post-metal', ['post']], ['Folk & pagan', ['folk']], ['Gothique, indus & wave', ['goth', 'indus', 'wave', 'synth']], ['Prog', ['prog']], ['Nu metal & alternatif', ['nu', 'alternatif']], ['Symphonique', ['symphonique']], ['Rock', ['rock']]];
 const GENRES = [['thrash', 'le thrash'], ['death', 'le death metal'], ['black', 'le black metal'], ['doom', 'le doom'], ['stoner', 'le stoner'], ['sludge', 'le sludge'], ['psych', 'le psyché'], ['punk', 'le punk'], ['hardcore', 'le hardcore'], ['metalcore', 'le metalcore'], ['deathcore', 'le deathcore'], ['grind', 'le grind'], ['post', 'le post-rock/metal'], ['folk', 'le folk'], ['heavy', 'le heavy metal'], ['hard rock', 'le hard rock'], ['goth', 'le gothique'], ['indus', "l'indus"], ['synth', 'la synthwave'], ['prog', 'le prog'], ['nu', 'le nu metal'], ['alternatif', "l'alternatif"], ['symphonique', 'le symphonique'], ['ska', 'le ska'], ['wave', 'la dark/cold wave'], ['rock', 'le rock']];
 const TEAM_FIX = { thrash: 'Les thrasheux', doom: 'Les doomeux', black: 'Les corbeaux', death: 'Les morts-vivants', punk: 'Les punks à chien', hardcore: 'Le crew hardcore', metalcore: 'Les breakdowners', deathcore: 'Les breakdowners', stoner: 'Les enfumés', sludge: 'Les gadouilleux', psych: 'Les voyageurs', post: 'Les contemplatifs', folk: 'Les trolls de la taverne', heavy: 'Les gardiens du heavy', 'hard rock': 'Les rockeurs', rock: 'Les rockeurs', goth: 'Les vampires', wave: 'Les vampires', indus: 'Les machines', synth: 'Les néons', prog: 'Les matheux', grind: 'Les grindeux', nu: 'Les baggy', alternatif: 'Les alternos', symphonique: "L'orchestre", ska: 'Les skankeurs' };
@@ -32,12 +36,13 @@ const I = {
   search: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>',
   back: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>',
   play: '<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"/></svg>',
+  clash: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5"/></svg>',
   pen: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>',
   tabs: {
     decouvrir: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="3" width="12" height="16" rx="2.5"/><path d="M3.5 7v11a3 3 0 003 3h9"/></svg>',
     programme: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>',
     barometre: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><circle cx="17" cy="9" r="2.8"/><path d="M17.5 14.5c2.3.3 3.7 2 4 4.5"/></svg>',
-    pourtoi: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg>'
+    pourtoi: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/></svg>'
   }
 };
 const VMARK = { s: '<span class="vmark" title="Immanquable">' + I.star + '</span>', y: '<span class="vmark" title="Envie">' + I.heart + '</span>', m: '<span class="vmark m" title="Bof">bof</span>', n: '<span class="vmark n" title="Non">' + I.xs + '</span>' };
@@ -61,7 +66,7 @@ const plural = (n, s, p) => n + ' ' + (n > 1 ? (p || s + 's') : s);
 
 // ---------- État ----------
 const S = {
-  code: ls.get('hf27-code', ''), token: ls.get('hf27-token', ''), me: ls.get('hf27-me', null),
+  code: ls.get('hf27-code', '') || DEFAULT_CODE, token: ls.get('hf27-token', ''), me: ls.get('hf27-me', null),
   bands: [], by: {}, gk: {}, plan: false,
   all: {}, teamNames: {},
   mine: Object.assign({ pseudo: '', v: {}, g: null, days: null, c: {} }, ls.get('hf27-mine', {})),
@@ -112,10 +117,12 @@ function setAll(all) {
         S.mine = { pseudo: typeof x.pseudo === 'string' ? x.pseudo : S.mine.pseudo, v: x.v && typeof x.v === 'object' ? x.v : {}, g: Array.isArray(x.g) ? x.g.filter(i => Number.isInteger(i) && PICK[i]) : S.mine.g, days: Array.isArray(x.days) ? x.days.filter(k => DAYS[k]) : null, c: x.c && typeof x.c === 'object' ? x.c : {} };
         ls.set('hf27-mine', S.mine);
       }
-    } else if (!x.merged && ((x.v && Object.keys(x.v).length) || (x.c && Object.keys(x.c).length))) next[v.id] = x;
+    } else if (!x.merged && (isAdmin() || (x.v && Object.keys(x.v).length) || (x.c && Object.keys(x.c).length))) next[v.id] = x;
   }
-  S.all = next;
   S.teamNames = all.teams || {};
+  S.excluded = new Set(Object.keys(S.teamNames).filter(k => k.startsWith('__x:') && S.teamNames[k]).map(k => k.slice(4)));
+  if (!isAdmin()) for (const id of S.excluded) delete next[id];
+  S.all = next;
 }
 
 // ---------- Réseau ----------
@@ -195,7 +202,7 @@ function genreKeys(b) {
   const g = ' ' + b.g.toLowerCase().replace(/[-\/]/g, ' ') + ' ';
   return GENRES.filter(([k]) => k === 'nu' ? / nu /.test(g) : k === 'rock' ? / rock /.test(g) && !/hard rock/.test(g) : g.includes(k)).map(x => x[0]);
 }
-const people = () => { const o = Object.assign({}, S.all); if (S.me) o[S.me] = S.mine; return o; };
+const people = () => { const o = Object.assign({}, S.all); if (S.excluded) for (const id of S.excluded) delete o[id]; if (S.me) o[S.me] = S.mine; return o; };
 const nameOf = p => (p && typeof p.pseudo === 'string' && p.pseudo.trim()) || 'Anonyme';
 const voteOf = (p, id) => p && p.v && typeof p.v === 'object' ? p.v[id] : undefined;
 const present = (p, d) => !(p && Array.isArray(p.days)) || p.days.includes(d);
@@ -280,7 +287,7 @@ function hero(b, back) {
   return `<div class="hero" style="${stVars(b.s)}">${b.photo ? `<img src="${esc(b.photo)}" alt="">` : `<span class="big-ini disp">${esc(initials(b.n).slice(0, 1))}</span>`}${back ? `<button class="back" data-act="close" aria-label="Retour">${I.back}</button>` : ''}<div class="hero-in"><span class="stage-tag">${DAYS[b.d][0]} ${fmt(b.a)} – ${fmt(b.b)} · ${ST[b.s]}</span><h2 class="disp">${esc(b.n)}</h2><span class="g">${meta}</span></div></div>`;
 }
 function tabbar() {
-  const t = [['decouvrir', 'Découvrir'], ['programme', 'Programme'], ['barometre', 'Baromètre'], ['pourtoi', 'Pour toi']];
+  const t = [['decouvrir', 'Découvrir'], ['programme', 'Programme'], ['barometre', 'Tendances'], ['pourtoi', 'Pour toi']];
   return `<nav class="tabbar" aria-label="Navigation">${t.map(([k, l]) => `<button data-tab="${k}"${S.tab === k ? ' aria-current="page"' : ''}>${I.tabs[k]}${l}</button>`).join('')}</nav>`;
 }
 function pickerHtml(first) {
@@ -297,25 +304,26 @@ function viewDecouvrir(ps) {
   const meta = `<span class="hd-meta">${done} / ${S.bands.length} notés</span>`;
   const bar = `<div class="prog"><span style="width:${(done / Math.max(1, S.bands.length) * 100).toFixed(1)}%"></span></div>`;
   let h = header('Découvrir', meta, bar);
-  if (S.editG || S.mine.g == null) return h + pickerHtml(S.mine.g == null);
+  if (S.editG) return h + pickerHtml(false);
+  if (S.mine.g == null && done >= 10 && !ls.get('hf27-gask', false)) h += `<div class="card" style="margin:6px 16px 10px"><div class="card-body" style="gap:10px"><p class="bio" style="font-size:14px">Déjà ${done} groupes notés. Dis-moi tes genres préférés : les suivants te ressembleront plus.</p><div style="display:flex;gap:10px;justify-content:flex-end"><button class="link" data-act="gask-off">Plus tard</button><button class="btn" data-act="gedit">Choisir mes genres</button></div></div></div>`;
   let cur = left.find(b => !S.skipped.has(b.id));
   if (!cur && left.length) { S.skipped.clear(); cur = left[0]; }
-  if (!cur) return h + `<p class="empty">Tu as tout noté. Va voir le Baromètre et Pour toi.</p>`;
+  if (!cur) return h + `<p class="empty">Tu as tout noté. Va voir Tendances et Pour toi.</p>`;
   const w = whoFor(cur, ps), go = [...w.s, ...w.y].filter(id => id !== S.me);
   h += `<article class="card">${hero(cur)}<div class="card-body">${bioHtml(cur)}<div style="display:flex;gap:10px;align-items:center;justify-content:space-between">${linksHtml(cur).replace('class="links"', 'class="links" style="flex:1"')}</div>${go.length ? `<div style="display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--dim);font-weight:600">${avStack(go, ps)}${esc(nameList(go, ps, 3))} ${go.length > 1 ? 'y vont' : 'y va'}</div>` : ''}</div></article>`;
-  h += `<div class="votebar" data-id="${cur.id}"><button class="vb" data-tri="n"><span>${I.x}</span>Non</button><button class="vb" data-tri="m"><span>${I.minus}</span>Bof</button><button class="vb y" data-tri="y"><span>${I.heartBig}</span>Envie</button><button class="vb s" data-tri="s"><span>${I.starBig}</span>Immanquable</button></div>`;
+  h += `<div class="votebar" data-id="${cur.id}"><button class="vb" data-tri="n"><span>${I.x}</span>Non<small>${SUB.n}</small></button><button class="vb" data-tri="m"><span>${I.minus}</span>Bof<small>${SUB.m}</small></button><button class="vb y" data-tri="y"><span>${I.heartBig}</span>Envie<small>${SUB.y}</small></button><button class="vb s" data-tri="s"><span>${I.starBig}</span>Immanquable<small>${SUB.s}</small></button></div>`;
   h += `<div style="display:flex;justify-content:center;gap:16px;margin-top:4px">${S.hist.length ? `<button class="link" data-act="undo">Annuler le dernier</button>` : ''}<button class="link" data-skip="${cur.id}">Passer pour l'instant</button><button class="link" data-act="gedit">Mes genres</button></div>`;
   return h;
 }
 
 function viewProgramme(ps) {
-  const acts = `<div class="hd-actions"><button class="round" data-act="search" aria-label="Rechercher un groupe">${I.search}</button>${meBtn()}</div>`;
-  let extra = '';
-  if (S.searching) extra += `<div class="search">${I.search}<input id="q" type="search" placeholder="Groupe ou genre (ex. doom)" value="${esc(S.q)}" autocomplete="off" aria-label="Chercher un groupe"><button class="link" data-act="search-off" style="padding:6px">OK</button></div>`;
+  const acts = `<div class="hd-actions">${meBtn()}</div>`;
+  let extra = `<div class="search">${I.search}<input id="q" type="search" placeholder="Chercher un groupe ou un genre" value="${esc(S.q)}" autocomplete="off" aria-label="Chercher un groupe">${S.q ? `<button class="link" data-act="search-off" style="padding:6px" aria-label="Effacer">${I.xs}</button>` : ''}</div>`;
   if (S.plan) extra += `<div class="seg"><button data-view="liste" aria-selected="${S.view === 'liste'}">Liste</button><button data-view="plan" aria-selected="${S.view === 'plan'}">Plan de la bande</button></div>`;
   extra += daySeg();
   if (S.view !== 'plan') {
-    extra += `<div class="chips">${[['', 'Tous'], ['todo', 'À noter'], ['mine', 'Mes choix']].map(([k, l]) => `<button class="chip" data-filter="${k}" aria-pressed="${S.filter === k}">${l}</button>`).join('')}<span style="width:1px;background:var(--line);flex:none"></span><button class="chip" data-stage="" aria-pressed="${!S.stage}">Toutes les scènes</button>${STO.map(s => `<button class="chip st" style="${stVars(s)}" data-stage="${s}" aria-pressed="${S.stage === s}">${ST[s]}</button>`).join('')}</div>`;
+    extra += `<div class="chips">${[['', 'Tous'], ['todo', 'À noter'], ['mine', 'Mes choix']].map(([k, l]) => `<button class="chip" data-filter="${k}" aria-pressed="${S.filter === k}">${l}</button>`).join('')}<span style="width:1px;background:var(--line);flex:none"></span><button class="chip${S.stage ? ' st' : ''}" ${S.stage ? `style="${stVars(S.stage)}" ` : ''}data-act="stages" aria-pressed="${!!S.stage}" aria-expanded="${!!S.showStages}">${S.stage ? ST[S.stage] : 'Scènes'} ${S.showStages ? '▴' : '▾'}</button></div>`;
+    if (S.showStages) extra += `<div class="chips wrap"><button class="chip" data-stage="" aria-pressed="${!S.stage}">Toutes</button>${STO.map(s => `<button class="chip st" style="${stVars(s)}" data-stage="${s}" aria-pressed="${S.stage === s}">${ST[s]}</button>`).join('')}</div>`;
   }
   let h = `<div class="sticky">` + header('Programme', acts, extra) + `</div><div id="content">`;
   h += S.view === 'plan' && S.plan ? planHtml(ps) : progList(ps);
@@ -329,11 +337,13 @@ function progList(ps) {
   if (!list.length) return `<p class="empty">${qq ? 'Aucun groupe trouvé.' : 'Aucun concert avec ces filtres.'}</p>`;
   let h = '', sec = '';
   for (const b of list) {
-    const s = qq ? DAYS[b.d][0] : b.t0 < 18 * 60 ? 'Après-midi' : b.t0 < 22 * 60 ? 'Soirée' : 'Nuit';
+    const s = qq ? DAYS[b.d][0] : fmtM(Math.floor(b.t0 / 60) * 60);
     if (s !== sec) { h += `<div class="sec disp">${s}</div>`; sec = s; }
     const w = whoFor(b, ps), n = [...w.s, ...w.y].filter(id => id !== S.me).length;
     const v = S.mine.v[b.id];
-    h += bandRow(b, ps, (n ? `<span class="pill">${plural(n, 'pote')}</span>` : '') + (v ? VMARK[v] : '<span class="vmark none" title="Pas encore noté"></span>'));
+    const cl = v === 's' || v === 'y' ? clashes(b).filter(o => ['s', 'y'].includes(S.mine.v[o.id])) : [];
+    const ex = cl.length ? `<span class="clash">${I.clash}Conflit avec ${esc(cl.map(o => o.n).join(', '))}</span>` : '';
+    h += bandRow(b, ps, (n ? `<span class="pill">${plural(n, 'pote')}</span>` : '') + (v ? VMARK[v] : '<span class="vmark none" title="Pas encore noté"></span>'), ex);
   }
   return h;
 }
@@ -356,7 +366,7 @@ function planHtml(ps) {
 
 function viewBarometre(ps) {
   const ids = Object.keys(ps);
-  let h = `<div class="sticky">` + header('Baromètre', `<span class="hd-meta">${plural(ids.length, 'pote')}</span>`, daySeg()) + `</div>` + notifCard();
+  let h = `<div class="sticky">` + header('Tendances', `<span class="hd-meta">${plural(ids.length, 'pote')}</span>`, daySeg()) + `</div>` + notifCard();
   // teams de goûts
   const ts = fixedTeams(ps);
   h += `<section style="display:flex;flex-direction:column;gap:8px;margin-top:8px"><h2 class="h2 disp">Les teams</h2>`;
@@ -386,7 +396,7 @@ function viewBarometre(ps) {
   }
   h += `</section>`;
   // la bande
-  h += `<section style="margin-top:18px"><h2 class="h2 disp" style="margin-bottom:6px">La bande</h2><div class="box" style="margin:0 20px">${ids.map(id => { const p = ps[id]; const n = S.bands.filter(b => voteOf(p, b.id)).length; const d = p && Array.isArray(p.days) && p.days.length < 4 ? (p.days.length ? DK.filter(k => p.days.includes(k)).map(k => DAYS[k][2]).join(', ') : 'aucun jour') : 'tous les jours'; return `<div class="li">${av(id, ps, 'avatar')}<span class="who">${esc(nameOf(p))}${id === S.me ? ' (toi)' : ''}</span><span style="font-size:12px;color:var(--dim);text-align:right">${plural(n, 'noté')}<br>${d}</span></div>`; }).join('')}</div></section>`;
+  h += `<section style="margin-top:18px"><h2 class="h2 disp" style="margin-bottom:6px">La bande</h2><div class="box" style="margin:0 20px">${(isAdmin() ? Object.keys(Object.assign({}, S.all, { [S.me]: 1 })) : ids).map(id => { const p = id === S.me ? S.mine : S.all[id]; const n = S.bands.filter(b => voteOf(p, b.id)).length; const d = p && Array.isArray(p.days) && p.days.length < 4 ? (p.days.length ? DK.filter(k => p.days.includes(k)).map(k => DAYS[k][2]).join(', ') : 'aucun jour') : 'tous les jours'; const adm = isAdmin() && id !== S.me ? (S.excluded && S.excluded.has(id) ? `<button class="link" data-act="include" data-id="${id}" style="padding:4px;color:var(--gold)">Réintégrer</button>` : `<button class="link" data-act="exclude" data-id="${id}" style="padding:4px">Exclure</button>`) : ''; const tag = S.excluded && S.excluded.has(id) ? ' <small style="color:var(--mute)">(exclu)</small>' : !n && !(p && p.c && Object.keys(p.c).length) ? ' <small style="color:var(--mute)">(vide)</small>' : ''; return `<div class="li">${av(id, { [id]: p }, 'avatar')}<span class="who">${esc(nameOf(p))}${id === S.me ? ' (toi)' : ''}${tag}</span><span style="font-size:12px;color:var(--dim);text-align:right">${plural(n, 'noté')}<br>${d}</span>${adm}</div>`; }).join('')}</div></section>`;
   return h;
 }
 
@@ -423,11 +433,11 @@ function embedHtml(b) {
   if (y) return `<iframe class="embed yt" title="Vidéo de ${esc(b.n)}" src="https://www.youtube-nocookie.com/embed/${y[1]}" loading="lazy" allow="encrypted-media; fullscreen; picture-in-picture" allowfullscreen></iframe>`;
   return '';
 }
-const myVoteHtml = b => { const v = S.mine.v[b.id]; return `<div class="myvote" role="radiogroup" aria-label="Mon avis" data-id="${b.id}">${['s', 'y', 'm', 'n'].map(k => `<button role="radio" data-v="${k}" aria-checked="${v === k}">${LBL[k]}</button>`).join('')}</div>`; };
+const myVoteHtml = b => { const v = S.mine.v[b.id]; return `<div class="myvote" role="radiogroup" aria-label="Mon avis" data-id="${b.id}">${['s', 'y', 'm', 'n'].map(k => `<button role="radio" data-v="${k}" aria-checked="${v === k}">${LBL[k]}<small>${SUB[k]}</small></button>`).join('')}</div>`; };
 // partie fixe de la fiche (le lecteur Spotify ne doit pas être rechargé)
 function sheetBand(ps) {
   const b = S.by[S.open]; if (!b) { S.open = null; return ''; }
-  return `<div class="sheet" role="dialog" aria-label="${esc(b.n)}">${hero(b, true)}<div class="sheet-body"><div id="sd-vote">${myVoteHtml(b)}</div>${bioHtml(b)}${linksHtml(b)}${embedHtml(b)}<div id="sd-rest" style="display:flex;flex-direction:column;gap:16px">${sheetRest(b, ps)}</div></div></div>`;
+  return `<div class="sheet" role="dialog" aria-label="${esc(b.n)}">${hero(b, true)}<div class="sheet-body">${linksHtml(b)}<div id="sd-vote">${myVoteHtml(b)}</div>${bioHtml(b)}${embedHtml(b)}<div id="sd-rest" style="display:flex;flex-direction:column;gap:16px">${sheetRest(b, ps)}</div></div></div>`;
 }
 function sheetRest(b, ps) {
   const w = whoFor(b, ps), c = clashes(b);
@@ -436,7 +446,7 @@ function sheetRest(b, ps) {
   h += `<section style="display:flex;flex-direction:column;gap:8px"><h3 class="h3 disp">Qui y va <small>· ${goers(w)}</small></h3>`;
   h += list.length || w.a.length ? `<div class="box">${list.map(([id, x]) => `<div class="li">${av(id, ps, 'avatar')}<span class="who">${esc(nameOf(ps[id]))}${id === S.me ? ' (toi)' : ''}</span><span class="st ${x}">${LBL[x]}</span></div>`).join('')}${w.a.map(([id, x]) => `<div class="li">${av(id, ps, 'avatar')}<span class="who">${esc(nameOf(ps[id]))}</span><span class="st a">${LBL[x]} · absent ce jour</span></div>`).join('')}</div>` : `<p class="bio none">Personne n'a encore donné son avis.</p>`;
   h += `</section>`;
-  h += `<section style="display:flex;flex-direction:column;gap:8px"><h3 class="h3 disp">En même temps <small>· ${c.length}</small></h3>`;
+  h += `<section style="display:flex;flex-direction:column;gap:8px"><h3 class="h3 disp">En même temps <small>· ${c.length} · horaires estimés</small></h3>`;
   h += c.length ? `<div class="box">${c.map(o => { const mv = S.mine.v[o.id]; return `<button class="li" data-open="${o.id}"><span class="dot" style="${stVars(o.s)}"></span><span class="who">${esc(o.n)}</span>${mv ? VMARK[mv] : ''}<span style="font-size:12.5px;color:var(--dim)">${ST[o.s]} · ${fmt(o.a)}</span></button>`; }).join('')}</div>` : `<p class="bio none">Aucun autre concert.</p>`;
   h += `</section>`;
   const cs = [];
@@ -457,10 +467,10 @@ function sheetProfile() {
     <label style="display:flex;flex-direction:column;gap:6px"><span class="h3 disp">Mon prénom</span><input class="field" id="pseudo" maxlength="24" value="${esc(S.mine.pseudo)}" autocomplete="nickname"></label>
     <div style="display:flex;flex-direction:column;gap:8px"><span class="h3 disp">Mes jours au Hellfest</span><div class="chips">${DK.map(k => `<button class="chip" data-myday="${k}" aria-pressed="${ds.includes(k)}">${DAYS[k][0]}</button>`).join('')}</div><p class="bio" style="font-size:13px;color:var(--dim)">Absent un jour ? Ton avis reste visible, mais tu ne comptes pas dans les teams de ce jour-là.</p></div>
     <div style="display:flex;flex-direction:column;gap:8px"><span class="h3 disp">Mes genres</span><p class="bio" style="font-size:14px">${(S.mine.g || []).length ? esc(PICK.filter((x, i) => S.mine.g.includes(i)).map(x => x[0]).join(', ')) : 'Aucun choisi'}</p><button class="btn ghost" data-act="gedit-profile" style="align-self:flex-start">Modifier mes genres</button></div>
-    <div style="display:flex;flex-direction:column;gap:8px"><span class="h3 disp">Changer de téléphone</span><p class="bio" style="font-size:13.5px;color:var(--dim)">Ouvre ce lien perso sur ton autre appareil pour y retrouver tes votes. Garde-le pour toi : il donne accès à ton profil.</p><button class="btn ghost" data-act="copylink" data-link="${esc(link)}" style="align-self:flex-start">Copier mon lien perso</button>${recoverHtml()}</div>
+    <div style="display:flex;flex-direction:column;gap:8px"><span class="h3 disp">Changer de téléphone</span><p class="bio" style="font-size:13.5px;color:var(--dim)">Ce lien ouvre ton profil sur un autre téléphone ou ordinateur. Il est à toi seul, ne le poste pas dans le groupe.</p><button class="btn ghost" data-act="copylink" data-link="${esc(link)}" style="align-self:flex-start">Copier mon lien perso</button>${recoverHtml()}</div>
     ${notifSection()}
-    <div style="display:flex;flex-direction:column;gap:6px"><button class="link" data-act="delete-me" style="align-self:flex-start;padding:4px 0;color:var(--red-hi)">Supprimer mon profil</button></div>
-    <p class="bio" style="font-size:12.5px;color:var(--mute)">Running order estimé, pas encore officiel. Présentations rédigées par Claude, à vérifier.</p>
+    <p class="bio" style="font-size:12.5px;color:var(--mute);margin-top:24px">L'affiche est officielle, les horaires sont estimés en attendant le running order. Présentations rédigées par Claude.</p>
+    <button class="link" data-act="delete-me" style="align-self:flex-start;padding:4px 0;font-size:12px;color:var(--mute)">Supprimer mon profil</button>
   </div></div>`;
 }
 
@@ -469,13 +479,13 @@ function gateHtml() {
   <input class="field" id="gcode" autocomplete="off" autocapitalize="characters" placeholder="Code d'accès" aria-label="Code d'accès"><p class="err" id="gerr">${esc(S.gateErr)}</p><button class="btn" data-act="gok-code">Entrer</button></div>`;
 }
 function nameHtml() {
-  return `<div class="gate"><span class="gothic" style="font-size:30px">Hellfest 2027</span><h1 class="disp">Ton prénom</h1><p>C'est ce que tes potes verront à côté de tes votes.</p>
+  return `<div class="gate"><span class="gothic" style="font-size:30px">Hellfest 2027</span><h1 class="disp">Ton prénom</h1><p>C'est ce que tes potes verront à côté de tes votes.</p><p style="font-size:14px;color:var(--dim)">L'affiche est officielle. Les horaires sont estimés en attendant le running order : les conflits entre concerts sont donc provisoires.</p>
   <input class="field" id="fname" maxlength="24" autocomplete="nickname" placeholder="ex. Max" value="${esc(S.mine.pseudo)}" aria-label="Ton prénom"><button class="btn" data-act="name-ok">C'est parti</button>
   ${isIOS && !standalone() ? `<p class="bio" style="font-size:13px;color:var(--gold)">Sur iPhone, installe d'abord l'appli (Partager > Sur l'écran d'accueil) et vote depuis l'icône : Safari et l'icône ne partagent pas tes votes.</p>` : ''}
   ${recoverHtml()}</div>`;
 }
 function recoverHtml() {
-  return `<div style="display:flex;flex-direction:column;gap:8px;margin-top:6px"><span class="bio" style="font-size:13.5px;color:var(--dim)">Déjà un profil dans Safari ou sur un autre téléphone ? Là-bas : Mon profil > Copier mon lien perso, puis colle-le ici.</span><div class="cform"><input class="field" id="rlink" placeholder="Colle ton lien perso" autocomplete="off" aria-label="Lien perso"><button class="btn ghost" data-act="recover">Récupérer</button></div></div>`;
+  return `<details class="recover"><summary>J'ai déjà un profil</summary><div style="display:flex;flex-direction:column;gap:8px;margin-top:8px"><span class="bio" style="font-size:13.5px;color:var(--dim)">Sur ton ancien téléphone (ou dans Safari) : Mon profil > Copier mon lien perso, puis colle-le ici.</span><div class="cform"><input class="field" id="rlink" placeholder="Colle ton lien perso" autocomplete="off" aria-label="Lien perso"><button class="btn ghost" data-act="recover">Récupérer</button></div></div></details>`;
 }
 async function deleteMe() {
   if (!confirm('Supprimer ton profil, tes votes et tes commentaires ? Ça ne peut pas être annulé.')) return;
@@ -654,7 +664,7 @@ document.addEventListener('click', e => {
   if (d.day) { S.day = d.day; S.q = ''; S.searching = false; ls.set('hf27-day', S.day); render(); return; }
   if (d.view) { S.view = d.view; render(); return; }
   if ('filter' in d) { S.filter = d.filter; render(); return; }
-  if ('stage' in d) { S.stage = d.stage; render(); return; }
+  if ('stage' in d) { S.stage = d.stage; S.showStages = false; render(); return; }
   if ('bfilter' in d) { S.bfilter = d.bfilter; render(); return; }
   if (d.open) { S.open = d.open; S.profile = false; render(); return; }
   if (d.tri) { const id = t.parentElement.dataset.id; S.mine.v[id] = d.tri; S.hist.push(id); if (S.hist.length > 30) S.hist.shift(); vib(); queueSave(); render(); scrollTo(0, 0); return; }
@@ -671,7 +681,15 @@ document.addEventListener('click', e => {
     case 'close': S.open = null; S.profile = false; render(); return;
     case 'profile': S.profile = true; render(); return;
     case 'search': S.searching = !S.searching; if (!S.searching) S.q = ''; render(); if (S.searching) { const q = $('#q'); q && q.focus(); } return;
-    case 'search-off': S.searching = false; S.q = ''; render(); return;
+    case 'search-off': S.q = ''; render(); return;
+    case 'stages': S.showStages = !S.showStages; render(); return;
+    case 'exclude': case 'include': {
+      const k = '__x:' + d.id, nm = nameOf(S.all[d.id]);
+      if (d.act === 'exclude') { if (!confirm('Exclure ' + nm + ' ? Son profil sera caché pour tout le monde (tu pourras le réintégrer).')) return; S.teamNames = Object.assign({}, S.teamNames, { [k]: '1' }); }
+      else { const t = Object.assign({}, S.teamNames); delete t[k]; S.teamNames = t; }
+      S.excluded = new Set(Object.keys(S.teamNames).filter(x => x.startsWith('__x:')).map(x => x.slice(4)));
+      saveTeams(); render(); return;
+    }
     case 'undo': { const id = S.hist.pop(); if (id) { delete S.mine.v[id]; S.skipped.delete(id); queueSave(); render(); } return; }
     case 'gedit': S.editG = true; render(); scrollTo(0, 0); return;
     case 'gedit-profile': S.profile = false; S.tab = 'decouvrir'; S.editG = true; render(); scrollTo(0, 0); return;
@@ -692,6 +710,7 @@ document.addEventListener('click', e => {
     case 'notif-on': nEnable(); return;
     case 'notif-off': nDisable(); return;
     case 'digest': N.digest = !N.digest; ls.set('hf27-digest', N.digest); nSync(); softRender(); return;
+    case 'gask-off': ls.set('hf27-gask', true); render(); return;
     case 'ncard-off': N.card = false; ls.set('hf27-ncard', false); render(); return;
   }
 });
