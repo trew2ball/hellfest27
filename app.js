@@ -76,7 +76,7 @@ const S = {
   tab: ls.get('hf27-tab', 'decouvrir'), day: ls.get('hf27-day', 'J'), view: 'liste',
   stage: '', filter: '', bfilter: '', q: '', searching: false,
   open: null, profile: false, editG: false, editTeam: null,
-  skipped: new Set(), hist: [], loaded: false, offline: false, gateErr: '', step: null
+  skipped: new Set(), fold: new Set(), hist: [], loaded: false, offline: false, gateErr: '', step: null
 };
 if (!['decouvrir', 'programme', 'barometre', 'pourtoi'].includes(S.tab)) S.tab = 'decouvrir';
 if (!DAYS[S.day]) S.day = 'J';
@@ -274,11 +274,13 @@ function podium(ps) {
     ['eclec', 'Éclectique', id => new Set(likes(id).flatMap(b => S.gk[b.id] || [])).size, v => plural(v, 'genre différent', 'genres différents')],
     ['bavard', 'Grande gueule', id => Object.values(ps[id].c || {}).reduce((n, a) => n + (Array.isArray(a) ? a.length : 0), 0), v => plural(v, 'commentaire')]
   ];
+  const STT = { WZ: 'Soldat de la Warzone', RI: 'Émeutier du Riot', VA: 'Enfumé de la Valley', AB: "Plongeur de l'Abyss", AL: "Fidèle de l'Altar", FO: 'Forgeron de la Forge', TE: 'Moine du Temple', CR: 'Gardien de la Crypt' };
+  for (const st in STT) T.push(['sc-' + st, STT[st], id => likes(id).filter(b => b.s === st).length, v => plural(v, 'envie sur la ' + ST[st], 'envies sur la ' + ST[st]), st]);
   const out = [];
-  for (const [key, title, f, desc] of T) {
+  for (const [key, title, f, desc, st] of T) {
     let best = null, bv = 0;
     for (const id of ids) { const v = f(id); if (v > bv) { bv = v; best = id; } }
-    if (best) out.push({ key, title, id: best, desc: desc(bv) });
+    if (best && (!st || bv >= 2)) out.push({ key, title, id: best, desc: desc(bv), st });
   }
   return out;
 }
@@ -419,7 +421,8 @@ function viewBarometre(ps) {
   // podium
   const pod = podium(ps);
   h += `<section style="display:flex;flex-direction:column;gap:8px;margin-top:18px"><h2 class="h2 disp">Le podium</h2>`;
-  h += pod.length ? `<div class="hscroll">${pod.map(t => `<button class="tcard pod" data-friend="${t.id}"><span class="disp">${esc(t.title)}</span><span style="display:flex;align-items:center;gap:8px">${av(t.id, ps, 'avatar')}<b style="font-size:14.5px">${esc(t.id === S.me ? 'Toi' : nameOf(ps[t.id]))}</b></span><span style="font-size:12.5px;color:var(--dim)">${esc(t.desc)}</span></button>`).join('')}</div>` : `<p class="bio" style="margin:0 20px;font-size:13.5px;color:var(--dim)">Les titres arrivent quand au moins deux personnes ont noté 10 groupes.</p>`;
+  const podCard = t => `<button class="tcard pod" data-friend="${t.id}"${t.st ? ` style="${stVars(t.st)};border-color:var(--c)"` : ''}>`;
+  h += pod.length ? `<div class="hscroll">${pod.filter(t => !t.st).map(t => `${podCard(t)}<span class="disp">${esc(t.title)}</span><span style="display:flex;align-items:center;gap:8px">${av(t.id, ps, 'avatar')}<b style="font-size:14.5px">${esc(t.id === S.me ? 'Toi' : nameOf(ps[t.id]))}</b></span><span style="font-size:12.5px;color:var(--dim)">${esc(t.desc)}</span></button>`).join('')}</div>${pod.some(t => t.st) ? `<h2 class="h2 disp" style="margin-top:10px">Les scènes</h2><div class="hscroll">${pod.filter(t => t.st).map(t => `${podCard(t)}<span class="disp" style="color:var(--c)">${esc(t.title)}</span><span style="display:flex;align-items:center;gap:8px">${av(t.id, ps, 'avatar')}<b style="font-size:14.5px">${esc(t.id === S.me ? 'Toi' : nameOf(ps[t.id]))}</b></span><span style="font-size:12.5px;color:var(--dim)">${esc(t.desc)}</span></button>`).join('')}</div>` : ''}` : `<p class="bio" style="margin:0 20px;font-size:13.5px;color:var(--dim)">Les titres arrivent quand au moins deux personnes ont noté 10 groupes.</p>`;
   h += `</section>`;
   // qui va où
   let rows = S.bands.filter(b => b.d === S.day).map(b => ({ b, w: whoFor(b, ps) })).filter(r => r.w.s.length + r.w.y.length + r.w.m.length > 0);
@@ -505,7 +508,7 @@ function sheetRest(b, ps) {
 function sheetFriend() {
   const id = S.friend, me = id === S.me, p = me ? S.mine : S.all[id];
   if (!p) { S.friend = null; return ''; }
-  const ps = people(), v = p.v || {}, n = nVotes(p), L = LV[lvl(n)];
+  const ps = people(), v = p.v || {}, n = nVotes(p), li = lvl(n), L = LV[li];
   const bands = k => S.bands.filter(b => v[b.id] === k);
   const lst = arr => `<div class="box">${arr.map(b => `<button class="li" data-open="${b.id}"><span class="dot" style="${stVars(b.s)}"></span><span class="who">${esc(b.n)}</span><span style="font-size:12.5px;color:var(--dim)">${DAYS[b.d][2]} ${fmt(b.a)} · ${ST[b.s]}</span></button>`).join('')}</div>`;
   const a = me ? null : affinity(S.mine.v || {}, v);
@@ -514,16 +517,34 @@ function sheetFriend() {
   const ds = Array.isArray(p.days) && p.days.length < 4 ? (p.days.length ? DK.filter(k => p.days.includes(k)).map(k => DAYS[k][0]).join(', ') : 'aucun jour') : 'tous les jours';
   const cs = []; for (const [bid, arr] of Object.entries(p.c || {})) if (S.by[bid] && Array.isArray(arr)) for (const m of arr) if (m && typeof m.t === 'string') cs.push({ b: S.by[bid], t: m.t, at: +m.at || 0 });
   cs.sort((x, y) => y.at - x.at);
-  const sec = (title, cnt, body) => `<section style="display:flex;flex-direction:column;gap:8px"><h3 class="h3 disp">${title} <small>· ${cnt}</small></h3>${body}</section>`;
-  const S2 = bands('s'), Y = bands('y');
-  return `<div class="sheet" role="dialog" aria-label="${esc(nameOf(p))}"><header class="hd"><div class="hd-top"><div style="display:flex;align-items:center;gap:14px">${av(id, { [id]: p }, 'avatar big')}<div class="hd-title"><span class="gothic">${esc(L[1])}</span><h1 class="disp" style="font-size:36px">${esc(nameOf(p))}</h1></div></div><button class="round" data-act="close" aria-label="Fermer">${I.xs}</button></div></header>
-  <div class="sheet-body">
-    <p class="bio" style="font-size:14px;color:var(--dim)">${plural(n, 'groupe noté', 'groupes notés')} · ${ds}${a ? ` · <b style="color:var(--ink)">${a.pct} % d'affinité avec toi</b>` : !me ? ' · pas encore assez de votes en commun avec toi' : ''}</p>
-    ${titles.length ? `<div class="chips wrap">${titles.map(t => `<span class="chip badge">${esc(t.title)}</span>`).join('')}</div>` : ''}
-    ${common.length ? sec('Vos envies en commun', common.length, lst(common)) : ''}
-    ${sec(me ? 'Tes immanquables' : 'Ses immanquables', S2.length, S2.length ? lst(S2) : '<p class="bio none">Aucun pour l\'instant.</p>')}
-    ${sec(me ? 'Tes envies' : 'Ses envies', Y.length, Y.length ? lst(Y) : '<p class="bio none">Aucune pour l\'instant.</p>')}
-    ${cs.length ? sec(me ? 'Tes commentaires' : 'Ses commentaires', cs.length, `<div class="box">${cs.map(m => `<button class="cmt" data-open="${m.b.id}" style="display:block;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line)"><div class="ch"><b>${esc(m.b.n)}</b></div><p>${esc(m.t)}</p></button>`).join('')}</div>`) : ''}
+  const SS = bands('s'), Y = bands('y'), M = bands('m'), NN = bands('n');
+  // statistiques de la carte
+  const liked = [...SS.map(b => [b, 2]), ...Y.map(b => [b, 1])];
+  const top = f => { const c = {}; for (const [b, w] of liked) for (const k of [].concat(f(b))) c[k] = (c[k] || 0) + w; const e = Object.entries(c).sort((x, y) => y[1] - x[1])[0]; return e ? e[0] : null; };
+  const g = top(b => S.gk[b.id] || []), st = top(b => b.s), dy = top(b => b.d);
+  const gName = g ? GENRES.find(x => x[0] === g)[1].replace(/^(le |la |l')/, '') : null;
+  const dyN = dy ? liked.filter(([b]) => b.d === dy).length : 0;
+  const cap = x => Math.min(x, S.bands.length), lo = cap(L[0]), hi = LV[li + 1] ? cap(LV[li + 1][0]) : S.bands.length;
+  const tot = Math.max(1, n), seg = (k, c) => c ? `<span class="vs ${k}" style="flex:${c}"></span>` : '';
+  const stat = (lbl, val, sub, style) => `<div class="stat"><span class="sl">${lbl}</span><b class="disp"${style ? ` style="${style}"` : ''}>${val || '—'}</b>${sub ? `<span class="ss">${sub}</span>` : ''}</div>`;
+  const card = `<div class="pcard">
+    <div class="pc-top">${av(id, { [id]: p }, 'avatar big')}<div style="flex:1;min-width:0"><span class="gothic" style="font-size:17px">Hellfest 2027</span><h1 class="disp" style="font-size:34px;line-height:1">${esc(nameOf(p))}</h1></div><button class="round" data-act="close" aria-label="Fermer">${I.xs}</button></div>
+    <div class="pc-lvl"><div style="display:flex;justify-content:space-between;align-items:baseline"><b class="disp" style="font-size:22px;color:var(--gold)">${L[1]}</b><span style="font-size:12.5px;color:var(--dim);font-weight:600">${LV[li + 1] && n < S.bands.length ? n + ' / ' + hi + ' · prochain : ' + LV[li + 1][1] : plural(n, 'groupe noté', 'groupes notés')}</span></div><div class="prog"><span style="width:${(hi > lo ? (n - lo) / (hi - lo) * 100 : 100).toFixed(1)}%"></span></div></div>
+    <div class="stats">${stat('Genre de prédilection', gName && esc(gName))}${stat('Scène préférée', st && ST[st], '', st ? `color:${SC[st][0]}` : '')}${stat('Jour le plus chargé', dy && DAYS[dy][0], dy ? plural(dyN, 'envie') : '')}${stat('Présent', Array.isArray(p.days) && p.days.length < 4 ? (p.days.length ? DK.filter(k => p.days.includes(k)).map(k => DAYS[k][2]).join(' · ') : 'Aucun jour') : 'Les 4 jours')}</div>
+    <div><div class="vbar">${seg('s', SS.length)}${seg('y', Y.length)}${seg('m', M.length)}${seg('n', NN.length)}</div><div class="vleg"><span><i class="s"></i>${SS.length} immanquables</span><span><i class="y"></i>${Y.length} envies</span><span><i class="m"></i>${M.length} bof</span><span><i class="n"></i>${NN.length} non</span></div></div>
+    ${titles.length ? `<div class="chips wrap">${titles.map(t => `<span class="chip badge"${t.st ? ` style="${stVars(t.st)};color:var(--c);border-color:var(--c);background:transparent"` : ''}>${esc(t.title)}</span>`).join('')}</div>` : ''}
+    ${a ? `<p class="bio" style="font-size:14px"><b>${a.pct} % d'affinité</b> avec toi, sur ${a.n} concerts notés en commun.</p>` : !me ? `<p class="bio" style="font-size:13.5px;color:var(--dim)">Pas encore assez de concerts notés en commun avec toi pour une affinité.</p>` : ''}
+  </div>`;
+  const fold = (key, title, arr, body) => `<details class="fold" data-fold="${key}"${S.fold.has(key) ? ' open' : ''}><summary><span class="h3 disp">${title} <small>· ${arr.length}</small></span><span class="fbtn">${arr.length ? (S.fold.has(key) ? 'Masquer' : 'Voir la liste') : ''}</span></summary>${arr.length ? (body || lst(arr)) : ''}</details>`;
+  const P = me ? 'Tes' : 'Ses';
+  return `<div class="sheet" role="dialog" aria-label="${esc(nameOf(p))}"><div class="sheet-body" style="padding-top:calc(16px + var(--safe-t))">
+    ${card}
+    ${common.length ? fold('common', 'Vos envies en commun', common) : ''}
+    ${fold('s', P + ' immanquables', SS)}
+    ${fold('y', P + ' envies', Y)}
+    ${fold('m', P + ' bof', M)}
+    ${fold('n', P + ' non', NN)}
+    ${cs.length ? fold('c', P + ' commentaires', cs, `<div class="box">${cs.map(m => `<button class="cmt" data-open="${m.b.id}" style="display:block;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);color:inherit;font:inherit"><div class="ch"><b>${esc(m.b.n)}</b></div><p>${esc(m.t)}</p></button>`).join('')}</div>`) : ''}
   </div></div>`;
 }
 function sheetProfile() {
@@ -531,6 +552,7 @@ function sheetProfile() {
   const link = APP_URL + '#t=' + S.token;
   return `<div class="sheet" role="dialog" aria-label="Mon profil"><header class="hd"><div class="hd-top"><div class="hd-title"><span class="gothic">Hellfest 2027</span><h1 class="disp">Mon profil</h1></div><button class="round" data-act="close" aria-label="Fermer">${I.xs}</button></div></header>
   <div class="sheet-body">
+    <button class="btn ghost" data-friend="${S.me || ''}" style="align-self:stretch;display:flex;justify-content:space-between;align-items:center"><span>Ma carte de festivalier</span><span style="color:var(--gold)">${LV[lvl(nVotes(S.mine))][1]} ›</span></button>
     <label style="display:flex;flex-direction:column;gap:6px"><span class="h3 disp">Mon prénom</span><input class="field" id="pseudo" maxlength="24" value="${esc(S.mine.pseudo)}" autocomplete="nickname"></label>
     <div style="display:flex;flex-direction:column;gap:8px"><span class="h3 disp">Mes jours au Hellfest</span><div class="chips">${DK.map(k => `<button class="chip" data-myday="${k}" aria-pressed="${ds.includes(k)}">${DAYS[k][0]}</button>`).join('')}</div><p class="bio" style="font-size:13px;color:var(--dim)">Absent un jour ? Ton avis reste visible, mais tu ne comptes pas dans les teams de ce jour-là.</p></div>
     <div style="display:flex;flex-direction:column;gap:8px"><span class="h3 disp">Mes genres</span><p class="bio" style="font-size:14px">${(S.mine.g || []).length ? esc(PICK.filter((x, i) => S.mine.g.includes(i)).map(x => x[0]).join(', ')) : 'Aucun choisi'}</p><button class="btn ghost" data-act="gedit-profile" style="align-self:flex-start">Modifier mes genres</button></div>
@@ -778,7 +800,7 @@ document.addEventListener('click', e => {
   if ('bfilter' in d) { S.bfilter = d.bfilter; render(); return; }
   if (d.open) { S.open = d.open; S.profile = false; render(); return; }
   if (d.tri) { voteCard(t.parentElement.dataset.id, d.tri); return; }
-  if (d.friend) { S.friend = d.friend; S.open = null; S.profile = false; render(); return; }
+  if (d.friend) { S.fold.clear(); S.friend = d.friend; S.open = null; S.profile = false; render(); return; }
   if (d.skip) { S.skipped.add(d.skip); render(); return; }
   if (d.v && t.closest('.myvote')) { setVote(t.closest('.myvote').dataset.id, d.v, true); softRender(); return; }
   if (d.quick) { setVote(d.quick, 'y', false); toast('Ajouté à tes envies'); render(); return; }
@@ -827,6 +849,11 @@ document.addEventListener('click', e => {
     case 'ncard-off': N.card = false; ls.set('hf27-ncard', false); render(); return;
   }
 });
+document.addEventListener('toggle', e => {
+  const k = e.target.dataset && e.target.dataset.fold; if (!k) return;
+  e.target.open ? S.fold.add(k) : S.fold.delete(k);
+  const f = e.target.querySelector('.fbtn'); if (f && f.textContent) f.textContent = e.target.open ? 'Masquer' : 'Voir la liste';
+}, true);
 document.addEventListener('input', e => {
   if (e.target.id === 'q') { S.q = e.target.value.trim(); const c = $('#content'); if (c) c.innerHTML = progList(people()); document.querySelectorAll('[data-day]').forEach(b => b.setAttribute('aria-selected', b.dataset.day === S.day && !S.q)); }
   if (e.target.id === 'pseudo') { const v = e.target.value.slice(0, 24); if (v.trim()) { S.mine.pseudo = v; queueSave(); } }
