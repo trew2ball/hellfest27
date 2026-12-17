@@ -76,7 +76,7 @@ const S = {
   tab: ls.get('hf27-tab', 'decouvrir'), day: ls.get('hf27-day', 'J'), view: 'liste',
   stage: '', filter: '', bfilter: '', q: '', searching: false,
   open: null, profile: false, editG: false, editTeam: null,
-  skipped: new Set(), fold: new Set(), seenPrev: ls.get('hf27-seen', 0), replyTo: null, invite: null, feedAll: false, hist: [], loaded: false, offline: false, gateErr: '', step: null
+  skipped: new Set(), fold: new Set(), pollNew: null, pollAll: false, seenPrev: ls.get('hf27-seen', 0), replyTo: null, invite: null, feedAll: false, hist: [], loaded: false, offline: false, gateErr: '', step: null
 };
 if (!['decouvrir', 'programme', 'barometre', 'pourtoi'].includes(S.tab)) S.tab = 'decouvrir';
 if (!DAYS[S.day]) S.day = 'J';
@@ -120,7 +120,7 @@ function setAll(all) {
     const x = v.data || {};
     if (v.id === S.me) {
       if (!S.dirty) {
-        S.mine = { pseudo: typeof x.pseudo === 'string' ? x.pseudo : S.mine.pseudo, v: x.v && typeof x.v === 'object' ? x.v : {}, g: Array.isArray(x.g) ? x.g.filter(i => Number.isInteger(i) && PICK[i]) : S.mine.g, days: Array.isArray(x.days) ? x.days.filter(k => DAYS[k]) : null, c: x.c && typeof x.c === 'object' ? x.c : {}, vt: x.vt && typeof x.vt === 'object' ? x.vt : {}, r: x.r && typeof x.r === 'object' ? x.r : {} };
+        S.mine = { pseudo: typeof x.pseudo === 'string' ? x.pseudo : S.mine.pseudo, v: x.v && typeof x.v === 'object' ? x.v : {}, g: Array.isArray(x.g) ? x.g.filter(i => Number.isInteger(i) && PICK[i]) : S.mine.g, days: Array.isArray(x.days) ? x.days.filter(k => DAYS[k]) : null, c: x.c && typeof x.c === 'object' ? x.c : {}, vt: x.vt && typeof x.vt === 'object' ? x.vt : {}, r: x.r && typeof x.r === 'object' ? x.r : {}, polls: Array.isArray(x.polls) ? x.polls : [], pa: x.pa && typeof x.pa === 'object' ? x.pa : {} };
         ls.set('hf27-mine', S.mine);
       }
     } else if (!x.merged && (isAdmin() || (x.v && Object.keys(x.v).length) || (x.c && Object.keys(x.c).length))) next[v.id] = x;
@@ -187,7 +187,7 @@ async function flush() {
   if (!S.mine.pseudo.trim()) return;
   S.saving = true; S.dirty = false; ls.set('hf27-dirty', false);
   const m = S.mine;
-  const json = JSON.stringify({ pseudo: m.pseudo.slice(0, 24), v: m.v, g: Array.isArray(m.g) ? m.g : null, days: Array.isArray(m.days) ? m.days : null, c: m.c || {}, vt: m.vt || {}, r: m.r || {}, at: Date.now() });
+  const json = JSON.stringify({ pseudo: m.pseudo.slice(0, 24), v: m.v, g: Array.isArray(m.g) ? m.g : null, days: Array.isArray(m.days) ? m.days : null, c: m.c || {}, vt: m.vt || {}, r: m.r || {}, polls: m.polls || [], pa: m.pa || {}, at: Date.now() });
   try { await apiPost({ api: 'save', json }); if (S.offline) { S.offline = false; softRender(); } }
   catch (e) {
     S.dirty = true; ls.set('hf27-dirty', true);
@@ -230,6 +230,33 @@ function triOrder() {
   const pk = prefKeys(), hasPop = S.bands.some(b => b.pop);
   const w = b => (/very special guest/i.test(b.n) ? -999 : 0) + (hasPop ? b.pop : (b.t1 - b.t0)) + ((S.gk[b.id] || []).some(k => pk.has(k)) ? (hasPop ? 25 : 40) : 0);
   return [...S.bands].sort((a, b) => w(b) - w(a) || b.t0 - a.t0);
+}
+// enchaînement le plus long de concerts qui ne se chevauchent pas
+function chainOf(ids) { const bs = [...ids].map(i => S.by[i]).filter(Boolean).sort((a, b) => a.t1 - b.t1); const out = []; let end = -1e9; for (const b of bs) if (b.t0 >= end - OVER) { out.push(b); end = b.t1; } return out; }
+function dayTeams(ps, d) {
+  const ids = Object.keys(ps).filter(id => present(ps[id], d));
+  const L = {}; for (const id of ids) L[id] = new Set(S.bands.filter(b => b.d === d && ['s', 'y'].includes(voteOf(ps[id], b.id))).map(b => b.id));
+  const inter = (a, b) => new Set([...a].filter(x => b.has(x)));
+  const pairs = [];
+  for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) { const st = inter(L[ids[i]], L[ids[j]]), c = chainOf(st).length; if (c >= 3) pairs.push([c, ids[i], ids[j], st]); }
+  pairs.sort((a, b) => b[0] - a[0]);
+  const used = new Set(), out = [];
+  for (const [, a, b, st0] of pairs) {
+    if (used.has(a) || used.has(b)) continue;
+    const g = [a, b]; let st = st0;
+    while (g.length < 6) {
+      let best = null, bl = 2, bs = null;
+      for (const x of ids) { if (used.has(x) || g.includes(x)) continue; const s2 = inter(st, L[x]), l = chainOf(s2).length; if (l > bl) { bl = l; best = x; bs = s2; } }
+      if (!best) break; g.push(best); st = bs;
+    }
+    g.forEach(x => used.add(x));
+    const ch = chainOf(st), cnt = {};
+    for (const b of ch) for (const k of (S.gk[b.id] || [])) cnt[k] = (cnt[k] || 0) + 1;
+    const k = Object.entries(cnt).sort((x, y) => y[1] - x[1] || PRIO.indexOf(x[0]) - PRIO.indexOf(y[0]))[0];
+    const key = d + ':' + [...g].sort().join('+'), custom = typeof S.teamNames[key] === 'string' && S.teamNames[key].trim();
+    out.push({ key, members: g, chain: ch, name: custom || (k && TEAM_FIX[k[0]]) || 'La team sans nom' });
+  }
+  return out;
 }
 function concTeam(b) { const ks = S.gk[b.id] || []; const k = PRIO.find(p => ks.includes(p)); return k ? TEAM_CONC[k] : 'La team ' + b.n; }
 function fixedTeams(ps) {
@@ -349,6 +376,27 @@ function share(text, bid) {
 const INV = { s: ['Vends-le aux autres en une phrase.', 'Le morceau qu\'il ne faut pas rater ?'], n: ['Exécution publique : pourquoi non ?'], m: ["Qu'est-ce qui te ferait changer d'avis ?"] };
 const invite = (bid, k) => { const l = INV[k]; if (!l) return ''; let h = 0; for (const c of bid) h = (h * 31 + c.charCodeAt(0)) >>> 0; return l[h % l.length]; };
 
+// ---------- Sondages ----------
+function polls(ps) {
+  const out = [];
+  for (const id in ps) { const p = ps[id]; if (p && Array.isArray(p.polls)) for (const q of p.polls) if (q && typeof q.q === 'string' && Array.isArray(q.o) && q.o.length >= 2) out.push({ key: id + ':' + q.id, by: id, id: q.id, q: q.q, o: q.o.slice(0, 4).map(String), at: +q.at || 0, b: typeof q.b === 'string' ? q.b : '' }); }
+  for (const pl of out) { pl.votes = pl.o.map(() => []); for (const id in ps) { const a = ps[id] && ps[id].pa && ps[id].pa[pl.key]; if (Number.isInteger(a) && pl.votes[a]) pl.votes[a].push(id); } }
+  return out.sort((a, b) => b.at - a.at);
+}
+function pollHtml(pl, ps) {
+  const tot = pl.votes.reduce((n, v) => n + v.length, 0), mine = S.mine.pa && S.mine.pa[pl.key];
+  return `<div class="poll"><div class="ch"><b>${esc(pl.by === S.me ? 'Toi' : nameOf(ps[pl.by]))}</b> demande${pl.by === S.me ? `<button class="link" data-pdel="${esc(pl.id)}" style="padding:0;margin-left:auto">Supprimer</button>` : ''}</div><p class="pq">${esc(pl.q)}</p>${pl.o.map((o, i) => { const n = pl.votes[i].length, pct = tot ? Math.round(n / tot * 100) : 0; return `<button class="popt" data-pvote="${esc(pl.key)}|${i}" aria-pressed="${mine === i}"><span class="pbar" style="width:${pct}%"></span><span class="pl">${esc(o)}</span><span class="pn">${n ? avStack(pl.votes[i], ps, 3) : ''}${n ? pct + ' %' : ''}</span></button>`; }).join('')}<span style="font-size:11.5px;color:var(--mute)">${plural(tot, 'vote')}</span></div>`;
+}
+function pollForm(pre) {
+  const o = (pre && pre.o) || ['', ''];
+  return `<div class="poll pform"><input class="field" id="pq" maxlength="100" placeholder="Ta question (ex. Gojira ou Mastodon ?)" value="${esc((pre && pre.q) || '')}">${[0, 1, 2, 3].map(i => `<input class="field" id="po${i}" maxlength="60" placeholder="Choix ${i + 1}${i > 1 ? ' (facultatif)' : ''}" value="${esc(o[i] || '')}">`).join('')}<div style="display:flex;justify-content:flex-end;gap:10px"><button class="link" data-act="poll-cancel">Annuler</button><button class="btn" data-act="poll-send">Publier</button></div></div>`;
+}
+function pollsSection(ps) {
+  const pl = polls(ps);
+  return `<section style="display:flex;flex-direction:column;gap:8px;margin-top:18px"><div style="display:flex;justify-content:space-between;align-items:center;margin:0 20px"><h2 class="disp" style="font-size:19px;letter-spacing:.03em">Les sondages</h2>${S.pollNew ? '' : `<button class="chip" data-act="poll-new">+ Lancer un sondage</button>`}</div>
+  <div style="display:flex;flex-direction:column;gap:10px;margin:0 20px">${S.pollNew ? pollForm(S.pollNew) : ''}${pl.length ? (S.pollAll ? pl : pl.slice(0, 3)).map(x => pollHtml(x, ps)).join('') : (S.pollNew ? '' : `<p class="bio" style="font-size:13.5px;color:var(--dim)">Un clash à trancher, une question à la bande ? Lance un sondage.</p>`)}</div>${pl.length > 3 ? `<button class="link" data-act="poll-all" style="align-self:center">${S.pollAll ? 'Moins' : 'Voir tous les sondages (' + pl.length + ')'}</button>` : ''}</section>`;
+}
+
 // ---------- Quoi de neuf ----------
 function feed(ps) {
   const it = [];
@@ -359,6 +407,7 @@ function feed(ps) {
     const vt = p.vt && typeof p.vt === 'object' ? p.vt : {};
     for (const [bid, ts] of Object.entries(vt)) { const x = (p.v || {})[bid]; if (S.by[bid] && (x === 's' || x === 'y') && +ts) it.push({ at: +ts, id, kind: 'v', b: S.by[bid], x }); }
   }
+  for (const pl of polls(ps)) if (pl.by !== S.me && pl.at) it.push({ at: pl.at, id: pl.by, kind: 'p', q: pl.q });
   it.sort((a, b) => b.at - a.at);
   const out = [];
   for (const e of it) {
@@ -378,6 +427,7 @@ function feedHtml(ps) {
     const isNew = e.at > S.seenPrev, dot = isNew ? '<span class="newdot"></span>' : '';
     let txt, act;
     if (e.kind === 'v') { const parts = []; if (e.s.length) parts.push(plural(e.s.length, 'immanquable') + ' (' + names(e.s) + ')'); if (e.y.length) parts.push(plural(e.y.length, 'envie') + ' (' + names(e.y) + ')'); txt = `${nm(e.id)} a ajouté ${parts.join(' et ')}`; act = `data-friend="${e.id}"`; }
+    else if (e.kind === 'p') { txt = `${nm(e.id)} a lancé un sondage : « ${esc(e.q)} »`; act = `data-act="goto-polls"`; }
     else { txt = `${nm(e.id)} ${e.kind === 'r' ? 'a répondu sur' : 'a commenté'} <b>${esc(e.b.n)}</b> : « ${esc(e.t.length > 90 ? e.t.slice(0, 90) + '…' : e.t)} »`; act = `data-open="${e.b.id}"`; }
     return `<button class="li feed" ${act}>${av(e.id, ps, 'avatar')}<span class="who" style="font-weight:500;font-size:13.5px">${txt}<small>${ago(e.at)}</small></span>${dot}</button>`;
   }).join('');
@@ -460,17 +510,14 @@ function viewBarometre(ps) {
   const ids = Object.keys(ps);
   clearTimeout(S.seenT); S.seenT = setTimeout(() => ls.set('hf27-seen', Date.now()), 3000);
   let h = `<div class="sticky">` + header('Tendances', `<span class="hd-meta">${plural(ids.length, 'pote')}</span>`, daySeg()) + `</div>` + notifCard() + feedHtml(ps);
-  // teams de goûts
-  const ts = fixedTeams(ps);
-  h += `<section style="display:flex;flex-direction:column;gap:8px;margin-top:8px"><h2 class="h2 disp">Les teams</h2>`;
-  if (!ts.length) {
-    const mv = S.mine.v || {};
-    const prog = ids.filter(id => id !== S.me).map(id => { const ov = (ps[id] && ps[id].v) || {}; const n = Object.keys(mv).filter(k => k in ov).length; const a = affinity(mv, ov); return `<span class="pill">${esc(nameOf(ps[id]))} : ${n < 5 ? n + '/5 en commun' : (a ? a.pct : 0) + ' %'}</span>`; }).join('');
-    h += `<p class="bio" style="margin:0 20px;font-size:13.5px;color:var(--dim)">Les teams se forment toutes seules entre potes aux goûts proches : 5 concerts notés en commun et 70 % d'affinité.</p>${prog ? `<div class="chips" style="padding:0 20px">${prog}</div>` : ''}`;
-  } else {
-    h += `<div class="hscroll">` + ts.map(t => `<div class="tcard"><div style="display:flex;justify-content:space-between;align-items:center;gap:6px">${S.editTeam === t.key ? `<input id="tname" maxlength="40" value="${esc(t.name)}" aria-label="Nom de la team"><button class="link" data-tsave="${esc(t.key)}" style="padding:4px;color:var(--red-hi)">OK</button>` : `<span class="disp">${esc(t.name)}</span><button class="link" data-tedit="${esc(t.key)}" aria-label="Renommer la team" style="padding:4px">${I.pen}</button>`}</div><div style="display:flex;align-items:center;gap:8px">${avStack(t.members, ps, 5)}<span style="font-size:12.5px;color:var(--dim);font-weight:600">${t.pct} % d'affinité</span></div><div style="font-size:12.5px;color:var(--ink2)">${esc(nameList(t.members, ps, 4))}</div></div>`).join('') + `</div>`;
-  }
+  // teams du jour : des potes qui peuvent enchaîner au moins 3 concerts ensemble
+  const ts = dayTeams(ps, S.day);
+  h += `<section style="display:flex;flex-direction:column;gap:8px;margin-top:8px"><h2 class="h2 disp">Les teams du ${DAYS[S.day][0].toLowerCase()}</h2>`;
+  if (ts.length) {
+    h += `<div class="hscroll">` + ts.map(t => `<div class="tcard team-day"><div style="display:flex;justify-content:space-between;align-items:center;gap:6px">${S.editTeam === t.key ? `<input id="tname" maxlength="40" value="${esc(t.name)}" aria-label="Nom de la team"><button class="link" data-tsave="${esc(t.key)}" style="padding:4px;color:var(--red-hi)">OK</button>` : `<span class="disp">${esc(t.name)}</span><button class="link" data-tedit="${esc(t.key)}" aria-label="Renommer la team" style="padding:4px">${I.pen}</button>`}</div><div style="display:flex;align-items:center;gap:8px">${avStack(t.members, ps, 6)}<span style="font-size:12.5px;color:var(--ink2);font-weight:600">${esc(nameList(t.members, ps, 4))}</span></div><span style="font-size:12.5px;color:var(--gold);font-weight:700">${t.chain.length} concerts d'affilée · ${fmt(t.chain[0].a)} – ${fmt(t.chain[t.chain.length - 1].b)}</span><div class="chain">${t.chain.map(b => `<button class="ch-it" data-open="${b.id}"><span>${fmt(b.a)}</span>${esc(b.n)}<i style="${stVars(b.s)}"></i></button>`).join('')}</div></div>`).join('') + `</div><p class="bio" style="margin:0 20px;font-size:12px;color:var(--mute)">Une team = au moins 2 potes qui peuvent enchaîner 3 concerts ou plus ensemble ce jour-là (horaires estimés).</p>`;
+  } else h += `<p class="bio" style="margin:0 20px;font-size:13.5px;color:var(--dim)">Pas encore de team ce jour-là. Une team se forme quand au moins 2 potes peuvent enchaîner 3 concerts ou plus ensemble.</p>`;
   h += `</section>`;
+  h += pollsSection(ps);
   // podium
   const pod = podium(ps);
   h += `<section style="display:flex;flex-direction:column;gap:8px;margin-top:18px"><h2 class="h2 disp">Le podium</h2>`;
@@ -547,6 +594,7 @@ function sheetRest(b, ps) {
   h += list.length || w.a.length ? `<div class="box">${list.map(([id, x]) => `<button class="li" data-friend="${id}">${av(id, ps, 'avatar')}<span class="who">${esc(nameOf(ps[id]))}${id === S.me ? ' (toi)' : ''}</span><span class="st ${x}">${LBL[x]}</span></button>`).join('')}${w.a.map(([id, x]) => `<div class="li">${av(id, ps, 'avatar')}<span class="who">${esc(nameOf(ps[id]))}</span><span class="st a">${LBL[x]} · absent ce jour</span></div>`).join('')}</div>` : `<p class="bio none">Personne n'a encore donné son avis.</p>`;
   h += `</section>`;
   h += `<section style="display:flex;flex-direction:column;gap:8px"><h3 class="h3 disp">En même temps <small>· ${c.length} · horaires estimés</small></h3>`;
+  if (c.length) h += `<button class="link" data-pclash="${b.id}" style="align-self:flex-start;padding:0">Hésitation ? Lancer un sondage sur ce créneau</button>`;
   h += c.length ? `<div class="box">${c.map(o => { const mv = S.mine.v[o.id]; return `<button class="li" data-open="${o.id}"><span class="dot" style="${stVars(o.s)}"></span><span class="who">${esc(o.n)}</span>${mv ? VMARK[mv] : ''}<span style="font-size:12.5px;color:var(--dim)">${ST[o.s]} · ${fmt(o.a)}</span></button>`; }).join('')}</div>` : `<p class="bio none">Aucun autre concert.</p>`;
   h += `</section>`;
   const cs = [];
@@ -902,6 +950,9 @@ document.addEventListener('click', e => {
   if (d.myday) { const ds = new Set(Array.isArray(S.mine.days) ? S.mine.days : DK); ds.has(d.myday) ? ds.delete(d.myday) : ds.add(d.myday); S.mine.days = DK.filter(k => ds.has(k)); queueSave(); softRender(); return; }
   if (d.tedit) { S.editTeam = d.tedit; render(); const i = $('#tname'); if (i) { i.focus(); i.select(); } return; }
   if (d.tsave) { const nm = ($('#tname') || {}).value || ''; S.teamNames = Object.assign({}, S.teamNames, { [d.tsave]: nm.trim().slice(0, 40) }); S.editTeam = null; render(); saveTeams(); return; }
+  if (d.pvote) { const i = d.pvote.lastIndexOf('|'), k = d.pvote.slice(0, i), n = +d.pvote.slice(i + 1); S.mine.pa = S.mine.pa || {}; if (S.mine.pa[k] === n) delete S.mine.pa[k]; else S.mine.pa[k] = n; vib(); queueSave(); softRender(); return; }
+  if (d.pdel) { if (!confirm('Supprimer ce sondage ?')) return; S.mine.polls = (S.mine.polls || []).filter(x => x.id !== d.pdel); queueSave(); render(); return; }
+  if (d.pclash) { const b = S.by[d.pclash]; if (!b) return; const opts = [b, ...clashes(b)].sort((x, y) => (goers(whoFor(y, people())) - goers(whoFor(x, people())))).slice(0, 4); if (!opts.includes(b)) opts[3] = b; S.pollNew = { q: `${DAYS[b.d][0]} vers ${fmt(b.a)} : on va voir qui ?`, o: opts.map(x => x.n) }; S.open = null; S.friend = null; S.tab = 'barometre'; render(); { const f = document.querySelector('.pform'); f && f.scrollIntoView({ block: 'center' }); } return; }
   if (d.react) { const i = d.react.lastIndexOf('|'), k = d.react.slice(0, i), e = d.react.slice(i + 1); S.mine.r = S.mine.r || {}; if (S.mine.r[k] === e) delete S.mine.r[k]; else S.mine.r[k] = e; vib(); queueSave(); softRender(); return; }
   if (d.reply) { S.replyTo = d.reply; render(); const ta = $('#cmt'); if (ta) { ta.scrollIntoView({ block: 'center' }); ta.focus(); } return; }
   if (d.bshare) { const b = S.by[d.bshare]; if (b) share(`${b.n} au Hellfest 2027 (${DAYS[b.d][0]}, ${ST[b.s]}). Tu y vas ?`, b.id); return; }
@@ -910,6 +961,16 @@ document.addEventListener('click', e => {
   if (d.cdel) { const [id, i] = d.cdel.split('|'); if (S.mine.c && Array.isArray(S.mine.c[id])) { S.mine.c[id] = S.mine.c[id].filter((_, k) => k !== +i); if (!S.mine.c[id].length) delete S.mine.c[id]; queueSave(); softRender(); } return; }
   switch (d.act) {
     case 'close': if (S.open) S.open = null; else { S.friend = null; S.profile = false; } render(); return;
+    case 'poll-new': S.pollNew = { q: '', o: ['', ''] }; render(); { const q = $('#pq'); q && q.focus(); } return;
+    case 'poll-cancel': S.pollNew = null; render(); return;
+    case 'poll-all': S.pollAll = !S.pollAll; render(); return;
+    case 'goto-polls': S.tab = 'barometre'; render(); { const x = document.querySelector('.poll'); x && x.scrollIntoView({ block: 'center' }); } return;
+    case 'poll-send': {
+      const q = (($('#pq') || {}).value || '').trim(), o = [0, 1, 2, 3].map(i => (($('#po' + i) || {}).value || '').trim()).filter(Boolean);
+      if (!q || o.length < 2) { toast('Une question et au moins 2 choix'); return; }
+      S.mine.polls = [...(S.mine.polls || []), { id: Date.now().toString(36), q: q.slice(0, 100), o: o.map(x => x.slice(0, 60)), at: Date.now() }].slice(-10);
+      S.pollNew = null; queueSave(); toast('Sondage publié'); render(); return;
+    }
     case 'reply-off': S.replyTo = null; softRender(); return;
     case 'inv-off': S.invite = null; render(); return;
     case 'inv-never': S.invite = null; ls.set('hf27-noinv', true); toast("C'est noté"); render(); return;

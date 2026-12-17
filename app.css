@@ -239,3 +239,20 @@ details.fold[open] summary{margin-bottom:8px}
 .newdot{width:8px;height:8px;border-radius:4px;background:var(--red);flex:none;margin-top:6px}
 .card.invite{border-color:#4A3A1C}
 .card.invite textarea{min-height:42px}
+
+/* lot 3b (17/12/2026) : teams du jour, sondages */
+.tcard.team-day{width:260px}
+.chain{display:flex;flex-direction:column;gap:2px}
+.ch-it{display:flex;align-items:center;gap:8px;background:none;border:0;color:var(--ink);font:inherit;font-size:13px;font-weight:600;padding:3px 0;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ch-it span{font:400 14px Anton,Impact,sans-serif;color:var(--dim);width:40px;flex:none}
+.ch-it i{width:7px;height:7px;border-radius:4px;background:var(--c);flex:none;margin-left:auto}
+.poll{background:var(--s1);border:1px solid var(--line);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:6px}
+.poll .ch{display:flex;gap:6px;align-items:baseline;font-size:12.5px;color:var(--dim)}
+.poll .ch b{color:var(--ink)}
+.pq{font-weight:700;font-size:15px}
+.popt{position:relative;display:flex;align-items:center;justify-content:space-between;gap:8px;border:1px solid var(--line);background:var(--s2);border-radius:10px;padding:9px 10px;color:var(--ink);font:inherit;font-size:13.5px;font-weight:600;text-align:left;overflow:hidden}
+.popt[aria-pressed=true]{border-color:var(--red)}
+.pbar{position:absolute;left:0;top:0;bottom:0;background:rgba(200,16,46,.25);z-index:0}
+.pl,.pn{position:relative;z-index:1}
+.pn{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--ink2);flex:none}
+.pform input.field{padding:9px 12px;font-size:15px}
