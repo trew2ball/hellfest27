@@ -450,11 +450,12 @@ function viewPourtoi(ps) {
   let h = header('Pour toi', meBtn());
   const my = S.mine.v || {}, nMine = Object.keys(my).length, pk = prefKeys();
   if (S.editG) return h + pickerHtml(false);
+  // tout le monde, toi en premier : un tap ouvre la carte
+  const all = Object.keys(S.all).filter(id => !(S.excluded && S.excluded.has(id)) && nVotes(S.all[id])).map(id => ({ id, p: S.all[id], a: affinity(my, (S.all[id] && S.all[id].v) || {}) })).sort((x, y) => (y.a ? y.a.pct : -1) - (x.a ? x.a.pct : -1) || nameOf(x.p).localeCompare(nameOf(y.p)));
+  const bubble = (id, p, ring, label, sub) => `<button class="friend" data-friend="${id}"><span class="ring" style="--rc:${ring}"><span class="avatar" style="width:42px;height:42px;font-size:15px;--c:${avColor(id)}">${esc(nameOf(p).slice(0, 1).toUpperCase())}</span></span>${esc(label)}<b>${sub}</b></button>`;
+  h += `<section style="display:flex;flex-direction:column;gap:10px;margin-top:8px"><h2 class="h2 disp">Les cartes</h2><div class="hscroll">${S.me ? bubble(S.me, S.mine, 'var(--gold)', 'Toi', esc(LV[lvl(nVotes(S.mine))][1])) : ''}${all.map(f => bubble(f.id, f.p, f.a ? (f.a.pct >= 80 ? '#C8102E' : '#4A3A3A') : '#2E2525', nameOf(f.p), f.a ? f.a.pct + ' %' : '—')).join('')}</div><p class="bio" style="margin:0 20px;font-size:12px;color:var(--mute)">Le pourcentage, c'est ton affinité avec chacun (5 concerts notés en commun minimum).</p></section>`;
   if (nMine < 5 && !pk.size) return h + `<p class="empty">Note au moins 5 concerts dans Découvrir, ou choisis tes genres, pour avoir des suggestions.</p><p style="text-align:center"><button class="btn" data-act="gedit">Choisir mes genres</button></p>`;
   const friends = Object.keys(S.all).map(id => ({ id, p: S.all[id], a: affinity(my, (S.all[id] && S.all[id].v) || {}) })).filter(f => f.a).sort((x, y) => y.a.pct - x.a.pct);
-  h += `<section style="display:flex;flex-direction:column;gap:10px;margin-top:8px"><h2 class="h2 disp">Tes affinités</h2>`;
-  h += friends.length ? `<div class="hscroll">${friends.map(f => `<button class="friend" data-friend="${f.id}"><span class="ring" style="--rc:${f.a.pct >= 80 ? '#C8102E' : '#4A3A3A'}"><span class="avatar" style="width:42px;height:42px;font-size:15px;--c:${avColor(f.id)}">${esc(nameOf(f.p).slice(0, 1).toUpperCase())}</span></span>${esc(nameOf(f.p))}<b>${f.a.pct} %</b></button>`).join('')}</div>` : `<p class="bio" style="margin:0 20px;font-size:13.5px;color:var(--dim)">Il faut 5 concerts notés en commun avec un pote pour calculer une affinité.</p>`;
-  h += `</section>`;
   const unr = S.bands.filter(b => !my[b.id]);
   const heart = b => `<button class="heart" data-quick="${b.id}" aria-label="Envie de voir ${esc(b.n)}" aria-pressed="false">${I.heartLine}</button>`;
   const bySim = unr.map(b => { let sc = 0; const why = []; for (const f of friends) { const x = voteOf(f.p, b.id); if (x === 's' || x === 'y') { sc += (f.a.pct / 100) * VAL[x]; why.push((x === 's' ? 'Immanquable pour ' : 'Envie de ') + nameOf(f.p) + ' (' + f.a.pct + ' %)'); } } return { b, sc, why }; }).filter(r => r.sc > 0).sort((a, b) => b.sc - a.sc).slice(0, 10);

@@ -215,3 +215,5 @@ details.fold summary::-webkit-details-marker{display:none}
 details.fold[open] summary{margin-bottom:8px}
 .fbtn{font-size:12.5px;font-weight:700;color:var(--red-hi);background:var(--s2);border-radius:10px;padding:5px 10px}
 .fbtn:empty{display:none}
+.friend{width:66px}
+.friend b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:66px}
