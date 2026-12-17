@@ -16,7 +16,6 @@ const isAdmin = () => S.me === ADMIN;
 const OVER = 10; // minutes de chevauchement tolérées
 const VAL = { s: 3, y: 2, m: 1, n: 0 };
 const LBL = { s: 'Immanquable', y: 'Envie', m: 'Bof', n: 'Non' };
-const SUB = { s: 'je ne le rate pas', y: "j'aime bien", m: 'pour accompagner', n: "je n'irai pas" };
 const PICK = [['Heavy & hard rock', ['heavy', 'hard rock']], ['Thrash', ['thrash']], ['Death & grind', ['death', 'grind']], ['Black', ['black']], ['Doom & sludge', ['doom', 'sludge']], ['Stoner & psyché', ['stoner', 'psych']], ['Punk & ska', ['punk', 'ska']], ['Hardcore', ['hardcore']], ['Metalcore & deathcore', ['metalcore', 'deathcore']], ['Post-rock & post-metal', ['post']], ['Folk & pagan', ['folk']], ['Gothique, indus & wave', ['goth', 'indus', 'wave', 'synth']], ['Prog', ['prog']], ['Nu metal & alternatif', ['nu', 'alternatif']], ['Symphonique', ['symphonique']], ['Rock', ['rock']]];
 const GENRES = [['thrash', 'le thrash'], ['death', 'le death metal'], ['black', 'le black metal'], ['doom', 'le doom'], ['stoner', 'le stoner'], ['sludge', 'le sludge'], ['psych', 'le psyché'], ['punk', 'le punk'], ['hardcore', 'le hardcore'], ['metalcore', 'le metalcore'], ['deathcore', 'le deathcore'], ['grind', 'le grind'], ['post', 'le post-rock/metal'], ['folk', 'le folk'], ['heavy', 'le heavy metal'], ['hard rock', 'le hard rock'], ['goth', 'le gothique'], ['indus', "l'indus"], ['synth', 'la synthwave'], ['prog', 'le prog'], ['nu', 'le nu metal'], ['alternatif', "l'alternatif"], ['symphonique', 'le symphonique'], ['ska', 'le ska'], ['wave', 'la dark/cold wave'], ['rock', 'le rock']];
 const TEAM_FIX = { thrash: 'Les thrasheux', doom: 'Les doomeux', black: 'Les corbeaux', death: 'Les morts-vivants', punk: 'Les punks à chien', hardcore: 'Le crew hardcore', metalcore: 'Les breakdowners', deathcore: 'Les breakdowners', stoner: 'Les enfumés', sludge: 'Les gadouilleux', psych: 'Les voyageurs', post: 'Les contemplatifs', folk: 'Les trolls de la taverne', heavy: 'Les gardiens du heavy', 'hard rock': 'Les rockeurs', rock: 'Les rockeurs', goth: 'Les vampires', wave: 'Les vampires', indus: 'Les machines', synth: 'Les néons', prog: 'Les matheux', grind: 'Les grindeux', nu: 'Les baggy', alternatif: 'Les alternos', symphonique: "L'orchestre", ska: 'Les skankeurs' };
@@ -37,6 +36,9 @@ const I = {
   back: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>',
   play: '<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"/></svg>',
   clash: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5"/></svg>',
+  starS: '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg>',
+  heartS: '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 21s-7.5-4.6-9.5-9.2C1 8.2 3.4 5 6.6 5c2 0 3.6 1.1 5.4 3 1.8-1.9 3.4-3 5.4-3 3.2 0 5.6 3.2 4.1 6.8C19.5 16.4 12 21 12 21z"/></svg>',
+  minusS: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 12h12"/></svg>',
   pen: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>',
   tabs: {
     decouvrir: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="3" width="12" height="16" rx="2.5"/><path d="M3.5 7v11a3 3 0 003 3h9"/></svg>',
@@ -306,12 +308,13 @@ function viewDecouvrir(ps) {
   let h = header('Découvrir', meta, bar);
   if (S.editG) return h + pickerHtml(false);
   if (S.mine.g == null && done >= 10 && !ls.get('hf27-gask', false)) h += `<div class="card" style="margin:6px 16px 10px"><div class="card-body" style="gap:10px"><p class="bio" style="font-size:14px">Déjà ${done} groupes notés. Dis-moi tes genres préférés : les suivants te ressembleront plus.</p><div style="display:flex;gap:10px;justify-content:flex-end"><button class="link" data-act="gask-off">Plus tard</button><button class="btn" data-act="gedit">Choisir mes genres</button></div></div></div>`;
+  if (!ls.get('hf27-vtip', false)) h += `<div class="card tip" style="margin:6px 16px 10px"><div class="card-body" style="gap:8px"><p class="bio" style="font-size:14px"><b>Comment voter ?</b> Chacun fait à sa façon. Une idée si tu hésites :</p><p class="bio" style="font-size:13.5px;color:var(--dim)"><b style="color:var(--ink)">Non</b> : tu n'iras pas · <b style="color:var(--ink)">Bof</b> : tu peux y aller pour accompagner · <b style="color:var(--ink)">Envie</b> : tu aimes bien · <b style="color:var(--ink)">Immanquable</b> : tu ne le rates pas</p><div style="display:flex;justify-content:flex-end"><button class="link" data-act="vtip-off" style="padding:4px 0;color:var(--red-hi)">Compris</button></div></div></div>`;
   let cur = left.find(b => !S.skipped.has(b.id));
   if (!cur && left.length) { S.skipped.clear(); cur = left[0]; }
   if (!cur) return h + `<p class="empty">Tu as tout noté. Va voir Tendances et Pour toi.</p>`;
   const w = whoFor(cur, ps), go = [...w.s, ...w.y].filter(id => id !== S.me);
   h += `<article class="card">${hero(cur)}<div class="card-body">${bioHtml(cur)}<div style="display:flex;gap:10px;align-items:center;justify-content:space-between">${linksHtml(cur).replace('class="links"', 'class="links" style="flex:1"')}</div>${go.length ? `<div style="display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--dim);font-weight:600">${avStack(go, ps)}${esc(nameList(go, ps, 3))} ${go.length > 1 ? 'y vont' : 'y va'}</div>` : ''}</div></article>`;
-  h += `<div class="votebar" data-id="${cur.id}"><button class="vb" data-tri="n"><span>${I.x}</span>Non<small>${SUB.n}</small></button><button class="vb" data-tri="m"><span>${I.minus}</span>Bof<small>${SUB.m}</small></button><button class="vb y" data-tri="y"><span>${I.heartBig}</span>Envie<small>${SUB.y}</small></button><button class="vb s" data-tri="s"><span>${I.starBig}</span>Immanquable<small>${SUB.s}</small></button></div>`;
+  h += `<div class="votebar" data-id="${cur.id}"><button class="vb" data-tri="n"><span>${I.x}</span>Non</button><button class="vb" data-tri="m"><span>${I.minus}</span>Bof</button><button class="vb y" data-tri="y"><span>${I.heartBig}</span>Envie</button><button class="vb s" data-tri="s"><span>${I.starBig}</span>Immanquable</button></div>`;
   h += `<div style="display:flex;justify-content:center;gap:16px;margin-top:4px">${S.hist.length ? `<button class="link" data-act="undo">Annuler le dernier</button>` : ''}<button class="link" data-skip="${cur.id}">Passer pour l'instant</button><button class="link" data-act="gedit">Mes genres</button></div>`;
   return h;
 }
@@ -433,7 +436,7 @@ function embedHtml(b) {
   if (y) return `<iframe class="embed yt" title="Vidéo de ${esc(b.n)}" src="https://www.youtube-nocookie.com/embed/${y[1]}" loading="lazy" allow="encrypted-media; fullscreen; picture-in-picture" allowfullscreen></iframe>`;
   return '';
 }
-const myVoteHtml = b => { const v = S.mine.v[b.id]; return `<div class="myvote" role="radiogroup" aria-label="Mon avis" data-id="${b.id}">${['s', 'y', 'm', 'n'].map(k => `<button role="radio" data-v="${k}" aria-checked="${v === k}">${LBL[k]}<small>${SUB[k]}</small></button>`).join('')}</div>`; };
+const myVoteHtml = b => { const v = S.mine.v[b.id]; return `<div class="myvote" role="radiogroup" aria-label="Mon avis" data-id="${b.id}">${['s', 'y', 'm', 'n'].map(k => `<button role="radio" data-v="${k}" aria-checked="${v === k}">${{ s: I.starS, y: I.heartS, m: I.minusS, n: I.xs }[k]}${LBL[k]}</button>`).join('')}</div>`; };
 // partie fixe de la fiche (le lecteur Spotify ne doit pas être rechargé)
 function sheetBand(ps) {
   const b = S.by[S.open]; if (!b) { S.open = null; return ''; }
@@ -710,6 +713,7 @@ document.addEventListener('click', e => {
     case 'notif-on': nEnable(); return;
     case 'notif-off': nDisable(); return;
     case 'digest': N.digest = !N.digest; ls.set('hf27-digest', N.digest); nSync(); softRender(); return;
+    case 'vtip-off': ls.set('hf27-vtip', true); render(); return;
     case 'gask-off': ls.set('hf27-gask', true); render(); return;
     case 'ncard-off': N.card = false; ls.set('hf27-ncard', false); render(); return;
   }
