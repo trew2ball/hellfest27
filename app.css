@@ -167,3 +167,31 @@ details.recover[open] summary::after{content:" ▴"}
 .myvote button svg{opacity:.9}
 .myvote button[data-v=s]:not([aria-checked=true]) svg{color:var(--gold)}
 .myvote button[data-v=y]:not([aria-checked=true]) svg{color:var(--red-hi)}
+
+/* lot 2 (17/12/2026) */
+[data-sw]{touch-action:pan-y;position:relative}
+.swcard{transition:transform .25s ease-out}
+.swcard.dragging{transition:none}
+.swcard.flying{transition:transform .17s ease-in,opacity .17s;opacity:0}
+.stamp{position:absolute;top:22px;z-index:3;font:400 30px/1 Anton,Impact,sans-serif;text-transform:uppercase;padding:4px 12px;border:3px solid;border-radius:10px;opacity:0;pointer-events:none}
+.stamp.y{left:18px;color:var(--red-hi);transform:rotate(-12deg)}
+.stamp.n{right:18px;color:var(--ink2);transform:rotate(12deg)}
+.swcard[data-dir=y] .stamp.y,.swcard[data-dir=n] .stamp.n{opacity:var(--sw,0)}
+.row[data-sw]{transition:transform .2s ease-out,background .2s;overflow:visible}
+.row.dragging{transition:none}
+.row[data-dir=y]{background:rgba(200,16,46,calc(var(--sw,0)*.35))}
+.row[data-dir=n]{background:rgba(120,110,110,calc(var(--sw,0)*.3))}
+.swbg{position:absolute;top:0;bottom:0;display:none;align-items:center;gap:6px;font-size:13px;font-weight:700;opacity:var(--sw,0)}
+.swbg.y{right:calc(100% + 12px);color:var(--red-hi)}
+.swbg.n{left:calc(100% + 12px);color:var(--ink2)}
+.row[data-dir=y] .swbg.y,.row[data-dir=n] .swbg.n{display:flex}
+#content{overflow-x:hidden}
+.hint{text-align:center;font-size:12.5px;color:var(--mute);padding:6px 20px 0}
+.lvlup{border-color:var(--gold)}
+.tcard.pod{text-align:left;color:var(--ink);font:inherit;width:190px}
+.friend{background:none;border:0;color:var(--ink);font:inherit;font-size:12px;font-weight:600;padding:0}
+.li-main{flex:1;display:flex;align-items:center;gap:10px;background:none;border:0;color:inherit;font:inherit;padding:0;text-align:left;min-width:0}
+.who small.lvl{display:block;font-size:11.5px;font-weight:600;color:var(--gold)}
+button.li{color:inherit;font:inherit}
+.avatar.big{width:54px;height:54px;font-size:22px}
+.chip.badge{background:#2A2110;border-color:#4A3A1C;color:var(--gold)}

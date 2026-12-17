@@ -251,6 +251,38 @@ function fixedTeams(ps) {
   });
 }
 
+// paliers de votes
+const LV = [[0, 'Nouveau'], [10, 'Curieux'], [30, 'Habitué'], [50, 'Pilier de fosse'], [100, 'Encyclopédie'], [200, 'Vétéran'], [307, 'Tout noté']];
+const nVotes = p => p && p.v && typeof p.v === 'object' ? Object.keys(p.v).filter(id => S.by[id]).length : 0;
+function lvl(n) { let i = 0; while (i + 1 < LV.length && n >= Math.min(LV[i + 1][0], S.bands.length || 307)) i++; return i; }
+// titres fun du podium (calculés sur ceux qui ont noté au moins 10 groupes)
+const EXTREME = ['black', 'death', 'grind', 'doom', 'sludge', 'deathcore'];
+function podium(ps) {
+  const ids = Object.keys(ps).filter(id => nVotes(ps[id]) >= 10);
+  if (ids.length < 2) return [];
+  const likes = id => Object.entries(ps[id].v || {}).filter(([b, x]) => S.by[b] && (x === 's' || x === 'y')).map(([b]) => S.by[b]);
+  const likedBy = {}; for (const id of ids) for (const b of likes(id)) (likedBy[b.id] = likedBy[b.id] || new Set()).add(id);
+  const pc = (a, b) => b ? Math.round(a / b * 100) : 0;
+  const T = [
+    ['stakha', 'Stakhanoviste', id => nVotes(ps[id]), v => plural(v, 'groupe noté', 'groupes notés')],
+    ['public', 'Bon public', id => pc(likes(id).length, nVotes(ps[id])), v => v + " % d'envies"],
+    ['difficile', 'Difficile', id => pc(Object.values(ps[id].v || {}).filter(x => x === 'n').length, nVotes(ps[id])), v => v + ' % de non'],
+    ['true', 'Plus true que true', id => { const l = likes(id); return l.length >= 5 ? pc(l.filter(b => (S.gk[b.id] || []).some(k => EXTREME.includes(k))).length, l.length) : 0; }, v => v + ' % de ses envies dans l\'extrême'],
+    ['nuit', 'Couche-tard', id => likes(id).filter(b => b.t0 >= 1440).length, v => plural(v, 'concert après minuit', 'concerts après minuit')],
+    ['main', 'Pilier de Mainstage', id => likes(id).filter(b => b.s === 'M1' || b.s === 'M2').length, v => plural(v, 'envie sur les Mainstages', 'envies sur les Mainstages')],
+    ['pepite', 'Chasseur de pépites', id => likes(id).filter(b => likedBy[b.id].size === 1).length, v => plural(v, 'groupe que personne d\'autre ne veut voir', 'groupes que personne d\'autre ne veut voir')],
+    ['eclec', 'Éclectique', id => new Set(likes(id).flatMap(b => S.gk[b.id] || [])).size, v => plural(v, 'genre différent', 'genres différents')],
+    ['bavard', 'Grande gueule', id => Object.values(ps[id].c || {}).reduce((n, a) => n + (Array.isArray(a) ? a.length : 0), 0), v => plural(v, 'commentaire')]
+  ];
+  const out = [];
+  for (const [key, title, f, desc] of T) {
+    let best = null, bv = 0;
+    for (const id of ids) { const v = f(id); if (v > bv) { bv = v; best = id; } }
+    if (best) out.push({ key, title, id: best, desc: desc(bv) });
+  }
+  return out;
+}
+
 // ---------- Morceaux d'interface ----------
 const stVars = s => `--c:${SC[s][0]};--ci:${SC[s][1]};--tb:${SC[s][0]}26`;
 const tile = b => `<span class="tile" style="${stVars(b.s)}">${b.photo ? `<img src="${esc(b.photo)}" alt="" loading="lazy">` : esc(initials(b.n))}</span>`;
@@ -303,19 +335,22 @@ function pickerHtml(first) {
 function viewDecouvrir(ps) {
   const left = triOrder().filter(b => !S.mine.v[b.id]);
   const done = S.bands.length - left.length;
-  const meta = `<span class="hd-meta">${done} / ${S.bands.length} notés</span>`;
-  const bar = `<div class="prog"><span style="width:${(done / Math.max(1, S.bands.length) * 100).toFixed(1)}%"></span></div>`;
+  const li = lvl(done), cap = n => Math.min(n, S.bands.length), lo = cap(LV[li][0]), hi = LV[li + 1] ? cap(LV[li + 1][0]) : S.bands.length;
+  const meta = `<span class="hd-meta"><b style="color:var(--gold)">${LV[li][1]}</b> · ${hi > lo && done < S.bands.length ? done + ' / ' + hi : done + ' notés'}</span>`;
+  const bar = `<div class="prog"><span style="width:${(hi > lo ? (done - lo) / (hi - lo) * 100 : 100).toFixed(1)}%"></span></div>`;
   let h = header('Découvrir', meta, bar);
   if (S.editG) return h + pickerHtml(false);
   if (S.mine.g == null && done >= 10 && !ls.get('hf27-gask', false)) h += `<div class="card" style="margin:6px 16px 10px"><div class="card-body" style="gap:10px"><p class="bio" style="font-size:14px">Déjà ${done} groupes notés. Dis-moi tes genres préférés : les suivants te ressembleront plus.</p><div style="display:flex;gap:10px;justify-content:flex-end"><button class="link" data-act="gask-off">Plus tard</button><button class="btn" data-act="gedit">Choisir mes genres</button></div></div></div>`;
+  if (S.celebrate) { const L = LV[S.celebrate], nx = LV[S.celebrate + 1]; h += `<div class="card lvlup" style="margin:6px 16px 10px"><div class="card-body" style="gap:8px;align-items:center;text-align:center"><span class="gothic" style="font-size:20px">Palier atteint</span><span class="disp" style="font-size:34px;color:var(--gold)">${L[1]}</span><p class="bio" style="font-size:14px">${L[0]} groupes notés.${nx ? ` Prochain palier à ${Math.min(nx[0], S.bands.length)} : ${nx[1]}.` : ' Respect.'} Ton palier apparaît dans Tendances.</p><button class="link" data-act="lvl-off" style="color:var(--red-hi)">Continuer</button></div></div>`; }
   if (!ls.get('hf27-vtip', false)) h += `<div class="card tip" style="margin:6px 16px 10px"><div class="card-body" style="gap:8px"><p class="bio" style="font-size:14px"><b>Comment voter ?</b> Chacun fait à sa façon. Une idée si tu hésites :</p><p class="bio" style="font-size:13.5px;color:var(--dim)"><b style="color:var(--ink)">Non</b> : tu n'iras pas · <b style="color:var(--ink)">Bof</b> : tu peux y aller pour accompagner · <b style="color:var(--ink)">Envie</b> : tu aimes bien · <b style="color:var(--ink)">Immanquable</b> : tu ne le rates pas</p><div style="display:flex;justify-content:flex-end"><button class="link" data-act="vtip-off" style="padding:4px 0;color:var(--red-hi)">Compris</button></div></div></div>`;
   let cur = left.find(b => !S.skipped.has(b.id));
   if (!cur && left.length) { S.skipped.clear(); cur = left[0]; }
   if (!cur) return h + `<p class="empty">Tu as tout noté. Va voir Tendances et Pour toi.</p>`;
   const w = whoFor(cur, ps), go = [...w.s, ...w.y].filter(id => id !== S.me);
-  h += `<article class="card">${hero(cur)}<div class="card-body">${bioHtml(cur)}<div style="display:flex;gap:10px;align-items:center;justify-content:space-between">${linksHtml(cur).replace('class="links"', 'class="links" style="flex:1"')}</div>${go.length ? `<div style="display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--dim);font-weight:600">${avStack(go, ps)}${esc(nameList(go, ps, 3))} ${go.length > 1 ? 'y vont' : 'y va'}</div>` : ''}</div></article>`;
+  h += `<article class="card swcard" data-sw="${cur.id}" data-swk="card"><span class="stamp y">Envie</span><span class="stamp n">Non</span>${hero(cur)}<div class="card-body">${bioHtml(cur)}<div style="display:flex;gap:10px;align-items:center;justify-content:space-between">${linksHtml(cur).replace('class="links"', 'class="links" style="flex:1"')}</div>${go.length ? `<div style="display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--dim);font-weight:600">${avStack(go, ps)}${esc(nameList(go, ps, 3))} ${go.length > 1 ? 'y vont' : 'y va'}</div>` : ''}</div></article>`;
   h += `<div class="votebar" data-id="${cur.id}"><button class="vb" data-tri="n"><span>${I.x}</span>Non</button><button class="vb" data-tri="m"><span>${I.minus}</span>Bof</button><button class="vb y" data-tri="y"><span>${I.heartBig}</span>Envie</button><button class="vb s" data-tri="s"><span>${I.starBig}</span>Immanquable</button></div>`;
   h += `<div style="display:flex;justify-content:center;gap:16px;margin-top:4px">${S.hist.length ? `<button class="link" data-act="undo">Annuler le dernier</button>` : ''}<button class="link" data-skip="${cur.id}">Passer pour l'instant</button><button class="link" data-act="gedit">Mes genres</button></div>`;
+  if (done < 3) h += `<p class="hint">Astuce : glisse la carte à droite pour Envie, à gauche pour Non.</p>`;
   return h;
 }
 
@@ -338,7 +373,7 @@ function progList(ps) {
   if (S.filter === 'todo') list = list.filter(b => !S.mine.v[b.id]);
   if (S.filter === 'mine') list = list.filter(b => S.mine.v[b.id] === 's' || S.mine.v[b.id] === 'y');
   if (!list.length) return `<p class="empty">${qq ? 'Aucun groupe trouvé.' : 'Aucun concert avec ces filtres.'}</p>`;
-  let h = '', sec = '';
+  let h = ls.get('hf27-swtip', 0) < 3 ? `<p class="hint" style="margin-top:10px">Glisse une ligne à droite pour Envie, à gauche pour Non.</p>` : '', sec = '';
   for (const b of list) {
     const s = qq ? DAYS[b.d][0] : fmtM(Math.floor(b.t0 / 60) * 60);
     if (s !== sec) { h += `<div class="sec disp">${s}</div>`; sec = s; }
@@ -346,7 +381,7 @@ function progList(ps) {
     const v = S.mine.v[b.id];
     const cl = v === 's' || v === 'y' ? clashes(b).filter(o => ['s', 'y'].includes(S.mine.v[o.id])) : [];
     const ex = cl.length ? `<span class="clash">${I.clash}Conflit avec ${esc(cl.map(o => o.n).join(', '))}</span>` : '';
-    h += bandRow(b, ps, (n ? `<span class="pill">${plural(n, 'pote')}</span>` : '') + (v ? VMARK[v] : '<span class="vmark none" title="Pas encore noté"></span>'), ex);
+    h += bandRow(b, ps, (n ? `<span class="pill">${plural(n, 'pote')}</span>` : '') + (v ? VMARK[v] : '<span class="vmark none" title="Pas encore noté"></span>'), ex).replace('<div class="row">', `<div class="row" data-sw="${b.id}" data-swk="row"><span class="swbg y">${I.heartS}Envie</span><span class="swbg n">Non${I.xs}</span>`);
   }
   return h;
 }
@@ -381,6 +416,11 @@ function viewBarometre(ps) {
     h += `<div class="hscroll">` + ts.map(t => `<div class="tcard"><div style="display:flex;justify-content:space-between;align-items:center;gap:6px">${S.editTeam === t.key ? `<input id="tname" maxlength="40" value="${esc(t.name)}" aria-label="Nom de la team"><button class="link" data-tsave="${esc(t.key)}" style="padding:4px;color:var(--red-hi)">OK</button>` : `<span class="disp">${esc(t.name)}</span><button class="link" data-tedit="${esc(t.key)}" aria-label="Renommer la team" style="padding:4px">${I.pen}</button>`}</div><div style="display:flex;align-items:center;gap:8px">${avStack(t.members, ps, 5)}<span style="font-size:12.5px;color:var(--dim);font-weight:600">${t.pct} % d'affinité</span></div><div style="font-size:12.5px;color:var(--ink2)">${esc(nameList(t.members, ps, 4))}</div></div>`).join('') + `</div>`;
   }
   h += `</section>`;
+  // podium
+  const pod = podium(ps);
+  h += `<section style="display:flex;flex-direction:column;gap:8px;margin-top:18px"><h2 class="h2 disp">Le podium</h2>`;
+  h += pod.length ? `<div class="hscroll">${pod.map(t => `<button class="tcard pod" data-friend="${t.id}"><span class="disp">${esc(t.title)}</span><span style="display:flex;align-items:center;gap:8px">${av(t.id, ps, 'avatar')}<b style="font-size:14.5px">${esc(t.id === S.me ? 'Toi' : nameOf(ps[t.id]))}</b></span><span style="font-size:12.5px;color:var(--dim)">${esc(t.desc)}</span></button>`).join('')}</div>` : `<p class="bio" style="margin:0 20px;font-size:13.5px;color:var(--dim)">Les titres arrivent quand au moins deux personnes ont noté 10 groupes.</p>`;
+  h += `</section>`;
   // qui va où
   let rows = S.bands.filter(b => b.d === S.day).map(b => ({ b, w: whoFor(b, ps) })).filter(r => r.w.s.length + r.w.y.length + r.w.m.length > 0);
   if (S.bfilter === 'teams') rows = rows.filter(r => goers(r.w) >= 2);
@@ -399,7 +439,7 @@ function viewBarometre(ps) {
   }
   h += `</section>`;
   // la bande
-  h += `<section style="margin-top:18px"><h2 class="h2 disp" style="margin-bottom:6px">La bande</h2><div class="box" style="margin:0 20px">${(isAdmin() ? Object.keys(Object.assign({}, S.all, { [S.me]: 1 })) : ids).map(id => { const p = id === S.me ? S.mine : S.all[id]; const n = S.bands.filter(b => voteOf(p, b.id)).length; const d = p && Array.isArray(p.days) && p.days.length < 4 ? (p.days.length ? DK.filter(k => p.days.includes(k)).map(k => DAYS[k][2]).join(', ') : 'aucun jour') : 'tous les jours'; const adm = isAdmin() && id !== S.me ? (S.excluded && S.excluded.has(id) ? `<button class="link" data-act="include" data-id="${id}" style="padding:4px;color:var(--gold)">Réintégrer</button>` : `<button class="link" data-act="exclude" data-id="${id}" style="padding:4px">Exclure</button>`) : ''; const tag = S.excluded && S.excluded.has(id) ? ' <small style="color:var(--mute)">(exclu)</small>' : !n && !(p && p.c && Object.keys(p.c).length) ? ' <small style="color:var(--mute)">(vide)</small>' : ''; return `<div class="li">${av(id, { [id]: p }, 'avatar')}<span class="who">${esc(nameOf(p))}${id === S.me ? ' (toi)' : ''}${tag}</span><span style="font-size:12px;color:var(--dim);text-align:right">${plural(n, 'noté')}<br>${d}</span>${adm}</div>`; }).join('')}</div></section>`;
+  h += `<section style="margin-top:18px"><h2 class="h2 disp" style="margin-bottom:6px">La bande</h2><div class="box" style="margin:0 20px">${(isAdmin() ? Object.keys(Object.assign({}, S.all, { [S.me]: 1 })) : ids).map(id => { const p = id === S.me ? S.mine : S.all[id]; const n = S.bands.filter(b => voteOf(p, b.id)).length; const d = p && Array.isArray(p.days) && p.days.length < 4 ? (p.days.length ? DK.filter(k => p.days.includes(k)).map(k => DAYS[k][2]).join(', ') : 'aucun jour') : 'tous les jours'; const adm = isAdmin() && id !== S.me ? (S.excluded && S.excluded.has(id) ? `<button class="link" data-act="include" data-id="${id}" style="padding:4px;color:var(--gold)">Réintégrer</button>` : `<button class="link" data-act="exclude" data-id="${id}" style="padding:4px">Exclure</button>`) : ''; const tag = S.excluded && S.excluded.has(id) ? ' <small style="color:var(--mute)">(exclu)</small>' : !n && !(p && p.c && Object.keys(p.c).length) ? ' <small style="color:var(--mute)">(vide)</small>' : ''; return `<div class="li"><button class="li-main" data-friend="${id}">${av(id, { [id]: p }, 'avatar')}<span class="who">${esc(nameOf(p))}${id === S.me ? ' (toi)' : ''}${tag}<small class="lvl">${LV[lvl(nVotes(p))][1]}</small></span><span style="font-size:12px;color:var(--dim);text-align:right">${plural(n, 'noté')}<br>${d}</span></button>${adm}</div>`; }).join('')}</div></section>`;
   return h;
 }
 
@@ -410,7 +450,7 @@ function viewPourtoi(ps) {
   if (nMine < 5 && !pk.size) return h + `<p class="empty">Note au moins 5 concerts dans Découvrir, ou choisis tes genres, pour avoir des suggestions.</p><p style="text-align:center"><button class="btn" data-act="gedit">Choisir mes genres</button></p>`;
   const friends = Object.keys(S.all).map(id => ({ id, p: S.all[id], a: affinity(my, (S.all[id] && S.all[id].v) || {}) })).filter(f => f.a).sort((x, y) => y.a.pct - x.a.pct);
   h += `<section style="display:flex;flex-direction:column;gap:10px;margin-top:8px"><h2 class="h2 disp">Tes affinités</h2>`;
-  h += friends.length ? `<div class="hscroll">${friends.map(f => `<div class="friend"><span class="ring" style="--rc:${f.a.pct >= 80 ? '#C8102E' : '#4A3A3A'}"><span class="avatar" style="width:42px;height:42px;font-size:15px;--c:${avColor(f.id)}">${esc(nameOf(f.p).slice(0, 1).toUpperCase())}</span></span>${esc(nameOf(f.p))}<b>${f.a.pct} %</b></div>`).join('')}</div>` : `<p class="bio" style="margin:0 20px;font-size:13.5px;color:var(--dim)">Il faut 5 concerts notés en commun avec un pote pour calculer une affinité.</p>`;
+  h += friends.length ? `<div class="hscroll">${friends.map(f => `<button class="friend" data-friend="${f.id}"><span class="ring" style="--rc:${f.a.pct >= 80 ? '#C8102E' : '#4A3A3A'}"><span class="avatar" style="width:42px;height:42px;font-size:15px;--c:${avColor(f.id)}">${esc(nameOf(f.p).slice(0, 1).toUpperCase())}</span></span>${esc(nameOf(f.p))}<b>${f.a.pct} %</b></button>`).join('')}</div>` : `<p class="bio" style="margin:0 20px;font-size:13.5px;color:var(--dim)">Il faut 5 concerts notés en commun avec un pote pour calculer une affinité.</p>`;
   h += `</section>`;
   const unr = S.bands.filter(b => !my[b.id]);
   const heart = b => `<button class="heart" data-quick="${b.id}" aria-label="Envie de voir ${esc(b.n)}" aria-pressed="false">${I.heartLine}</button>`;
@@ -447,7 +487,7 @@ function sheetRest(b, ps) {
   let h = '';
   const list = [...w.s.map(id => [id, 's']), ...w.y.map(id => [id, 'y']), ...w.m.map(id => [id, 'm']), ...w.n.map(id => [id, 'n'])];
   h += `<section style="display:flex;flex-direction:column;gap:8px"><h3 class="h3 disp">Qui y va <small>· ${goers(w)}</small></h3>`;
-  h += list.length || w.a.length ? `<div class="box">${list.map(([id, x]) => `<div class="li">${av(id, ps, 'avatar')}<span class="who">${esc(nameOf(ps[id]))}${id === S.me ? ' (toi)' : ''}</span><span class="st ${x}">${LBL[x]}</span></div>`).join('')}${w.a.map(([id, x]) => `<div class="li">${av(id, ps, 'avatar')}<span class="who">${esc(nameOf(ps[id]))}</span><span class="st a">${LBL[x]} · absent ce jour</span></div>`).join('')}</div>` : `<p class="bio none">Personne n'a encore donné son avis.</p>`;
+  h += list.length || w.a.length ? `<div class="box">${list.map(([id, x]) => `<button class="li" data-friend="${id}">${av(id, ps, 'avatar')}<span class="who">${esc(nameOf(ps[id]))}${id === S.me ? ' (toi)' : ''}</span><span class="st ${x}">${LBL[x]}</span></button>`).join('')}${w.a.map(([id, x]) => `<div class="li">${av(id, ps, 'avatar')}<span class="who">${esc(nameOf(ps[id]))}</span><span class="st a">${LBL[x]} · absent ce jour</span></div>`).join('')}</div>` : `<p class="bio none">Personne n'a encore donné son avis.</p>`;
   h += `</section>`;
   h += `<section style="display:flex;flex-direction:column;gap:8px"><h3 class="h3 disp">En même temps <small>· ${c.length} · horaires estimés</small></h3>`;
   h += c.length ? `<div class="box">${c.map(o => { const mv = S.mine.v[o.id]; return `<button class="li" data-open="${o.id}"><span class="dot" style="${stVars(o.s)}"></span><span class="who">${esc(o.n)}</span>${mv ? VMARK[mv] : ''}<span style="font-size:12.5px;color:var(--dim)">${ST[o.s]} · ${fmt(o.a)}</span></button>`; }).join('')}</div>` : `<p class="bio none">Aucun autre concert.</p>`;
@@ -462,6 +502,30 @@ function sheetRest(b, ps) {
   return h;
 }
 
+function sheetFriend() {
+  const id = S.friend, me = id === S.me, p = me ? S.mine : S.all[id];
+  if (!p) { S.friend = null; return ''; }
+  const ps = people(), v = p.v || {}, n = nVotes(p), L = LV[lvl(n)];
+  const bands = k => S.bands.filter(b => v[b.id] === k);
+  const lst = arr => `<div class="box">${arr.map(b => `<button class="li" data-open="${b.id}"><span class="dot" style="${stVars(b.s)}"></span><span class="who">${esc(b.n)}</span><span style="font-size:12.5px;color:var(--dim)">${DAYS[b.d][2]} ${fmt(b.a)} · ${ST[b.s]}</span></button>`).join('')}</div>`;
+  const a = me ? null : affinity(S.mine.v || {}, v);
+  const common = me ? [] : S.bands.filter(b => ['s', 'y'].includes(v[b.id]) && ['s', 'y'].includes(S.mine.v[b.id]));
+  const titles = podium(ps).filter(t => t.id === id);
+  const ds = Array.isArray(p.days) && p.days.length < 4 ? (p.days.length ? DK.filter(k => p.days.includes(k)).map(k => DAYS[k][0]).join(', ') : 'aucun jour') : 'tous les jours';
+  const cs = []; for (const [bid, arr] of Object.entries(p.c || {})) if (S.by[bid] && Array.isArray(arr)) for (const m of arr) if (m && typeof m.t === 'string') cs.push({ b: S.by[bid], t: m.t, at: +m.at || 0 });
+  cs.sort((x, y) => y.at - x.at);
+  const sec = (title, cnt, body) => `<section style="display:flex;flex-direction:column;gap:8px"><h3 class="h3 disp">${title} <small>· ${cnt}</small></h3>${body}</section>`;
+  const S2 = bands('s'), Y = bands('y');
+  return `<div class="sheet" role="dialog" aria-label="${esc(nameOf(p))}"><header class="hd"><div class="hd-top"><div style="display:flex;align-items:center;gap:14px">${av(id, { [id]: p }, 'avatar big')}<div class="hd-title"><span class="gothic">${esc(L[1])}</span><h1 class="disp" style="font-size:36px">${esc(nameOf(p))}</h1></div></div><button class="round" data-act="close" aria-label="Fermer">${I.xs}</button></div></header>
+  <div class="sheet-body">
+    <p class="bio" style="font-size:14px;color:var(--dim)">${plural(n, 'groupe noté', 'groupes notés')} · ${ds}${a ? ` · <b style="color:var(--ink)">${a.pct} % d'affinité avec toi</b>` : !me ? ' · pas encore assez de votes en commun avec toi' : ''}</p>
+    ${titles.length ? `<div class="chips wrap">${titles.map(t => `<span class="chip badge">${esc(t.title)}</span>`).join('')}</div>` : ''}
+    ${common.length ? sec('Vos envies en commun', common.length, lst(common)) : ''}
+    ${sec(me ? 'Tes immanquables' : 'Ses immanquables', S2.length, S2.length ? lst(S2) : '<p class="bio none">Aucun pour l\'instant.</p>')}
+    ${sec(me ? 'Tes envies' : 'Ses envies', Y.length, Y.length ? lst(Y) : '<p class="bio none">Aucune pour l\'instant.</p>')}
+    ${cs.length ? sec(me ? 'Tes commentaires' : 'Ses commentaires', cs.length, `<div class="box">${cs.map(m => `<button class="cmt" data-open="${m.b.id}" style="display:block;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line)"><div class="ch"><b>${esc(m.b.n)}</b></div><p>${esc(m.t)}</p></button>`).join('')}</div>`) : ''}
+  </div></div>`;
+}
 function sheetProfile() {
   const ds = Array.isArray(S.mine.days) ? S.mine.days : DK;
   const link = APP_URL + '#t=' + S.token;
@@ -614,12 +678,12 @@ function render() {
   h += `</div>` + tabbar();
   swapHTML(root, h);
   let host = $('#sheet-host'); if (!host) { host = document.createElement('div'); host.id = 'sheet-host'; document.body.appendChild(host); }
-  const key = S.open ? 'b:' + S.open : S.profile ? 'profile' : '';
+  const key = S.open ? 'b:' + S.open : S.friend ? 'f:' + S.friend : S.profile ? 'profile' : '';
   if (!key) { host.innerHTML = ''; host.dataset.key = ''; }
   else if (key === host.dataset.key && S.open && $('#sd-rest')) {
     const b = S.by[S.open]; $('#sd-vote').innerHTML = myVoteHtml(b); $('#sd-rest').innerHTML = sheetRest(b, ps);
   } else {
-    swapHTML(host, S.open ? sheetBand(ps) : sheetProfile()); host.dataset.key = key;
+    swapHTML(host, S.open ? sheetBand(ps) : S.friend ? sheetFriend() : sheetProfile()); host.dataset.key = key;
     const sh = host.querySelector('.sheet'); if (sh) sh.scrollTop = 0;
   }
   document.body.style.overflow = key ? 'hidden' : '';
@@ -656,21 +720,65 @@ async function tryCode(c) {
   }
 }
 function setVote(id, k, toggle) {
+  const before = lvl(nVotes(S.mine));
   if (toggle && S.mine.v[id] === k) delete S.mine.v[id]; else S.mine.v[id] = k;
+  const after = lvl(nVotes(S.mine)); if (after > before) { S.celebrate = after; toast('Palier atteint : ' + LV[after][1]); }
   vib(); queueSave();
 }
+function voteCard(id, k) { setVote(id, k, false); S.hist.push(id); if (S.hist.length > 30) S.hist.shift(); render(); scrollTo(0, 0); }
+
+// ---------- Glisser (carte Découvrir et lignes du Programme) ----------
+const SW = { el: null, suppress: 0 };
+document.addEventListener('pointerdown', e => {
+  const el = e.target.closest('[data-sw]');
+  if (!el || e.button > 0 || e.target.closest('a,iframe,input,textarea,.right,.links')) return;
+  Object.assign(SW, { el, x0: e.clientX, y0: e.clientY, dx: 0, on: false });
+});
+document.addEventListener('pointermove', e => {
+  const el = SW.el; if (!el) return;
+  const dx = e.clientX - SW.x0, dy = e.clientY - SW.y0;
+  if (!SW.on) {
+    if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.3) { SW.on = true; el.classList.add('dragging'); }
+    else { if (Math.abs(dy) > 10) SW.el = null; return; }
+  }
+  const card = el.dataset.swk === 'card', lim = card ? 110 : 80;
+  SW.dx = dx;
+  el.style.transform = card ? `translateX(${dx}px) rotate(${dx / 22}deg)` : `translateX(${dx}px)`;
+  el.dataset.dir = dx > 0 ? 'y' : 'n';
+  el.style.setProperty('--sw', Math.min(1, Math.abs(dx) / lim).toFixed(2));
+});
+function swReset(el) { el.classList.remove('dragging'); el.style.transform = ''; el.style.removeProperty('--sw'); delete el.dataset.dir; }
+function swEnd(cancel) {
+  const el = SW.el; SW.el = null; if (!el || !SW.on) return;
+  SW.suppress = Date.now();
+  const card = el.dataset.swk === 'card', lim = card ? 110 : 80, id = el.dataset.sw;
+  if (cancel || Math.abs(SW.dx) < lim) { swReset(el); return; }
+  const k = SW.dx > 0 ? 'y' : 'n';
+  if (card) {
+    el.classList.remove('dragging'); el.classList.add('flying');
+    el.style.transform = `translateX(${SW.dx > 0 ? 520 : -520}px) rotate(${SW.dx > 0 ? 18 : -18}deg)`;
+    setTimeout(() => voteCard(id, k), 170);
+  } else {
+    swReset(el); setVote(id, k, false); ls.set('hf27-swtip', ls.get('hf27-swtip', 0) + 1);
+    toast((k === 'y' ? 'Envie : ' : 'Non : ') + S.by[id].n); render();
+  }
+}
+document.addEventListener('pointerup', () => swEnd(false));
+document.addEventListener('pointercancel', () => swEnd(true));
 
 document.addEventListener('click', e => {
+  if (Date.now() - SW.suppress < 350) { e.preventDefault(); return; }
   const t = e.target.closest('button,[data-open]'); if (!t) return;
   const d = t.dataset;
-  if (d.tab) { S.tab = d.tab; S.open = null; S.profile = false; S.editG = false; ls.set('hf27-tab', S.tab); render(); scrollTo(0, 0); return; }
+  if (d.tab) { S.tab = d.tab; S.open = null; S.friend = null; S.profile = false; S.editG = false; ls.set('hf27-tab', S.tab); render(); scrollTo(0, 0); return; }
   if (d.day) { S.day = d.day; S.q = ''; S.searching = false; ls.set('hf27-day', S.day); render(); return; }
   if (d.view) { S.view = d.view; render(); return; }
   if ('filter' in d) { S.filter = d.filter; render(); return; }
   if ('stage' in d) { S.stage = d.stage; S.showStages = false; render(); return; }
   if ('bfilter' in d) { S.bfilter = d.bfilter; render(); return; }
   if (d.open) { S.open = d.open; S.profile = false; render(); return; }
-  if (d.tri) { const id = t.parentElement.dataset.id; S.mine.v[id] = d.tri; S.hist.push(id); if (S.hist.length > 30) S.hist.shift(); vib(); queueSave(); render(); scrollTo(0, 0); return; }
+  if (d.tri) { voteCard(t.parentElement.dataset.id, d.tri); return; }
+  if (d.friend) { S.friend = d.friend; S.open = null; S.profile = false; render(); return; }
   if (d.skip) { S.skipped.add(d.skip); render(); return; }
   if (d.v && t.closest('.myvote')) { setVote(t.closest('.myvote').dataset.id, d.v, true); softRender(); return; }
   if (d.quick) { setVote(d.quick, 'y', false); toast('Ajouté à tes envies'); render(); return; }
@@ -681,8 +789,9 @@ document.addEventListener('click', e => {
   if (d.csend) { const ta = $('#cmt'); const txt = (ta && ta.value || '').trim().slice(0, 500); if (!txt) return; S.mine.c = S.mine.c || {}; S.mine.c[d.csend] = [...(S.mine.c[d.csend] || []), { t: txt, at: Date.now() }]; ta.value = ''; S.pending = false; queueSave(); softRender(); return; }
   if (d.cdel) { const [id, i] = d.cdel.split('|'); if (S.mine.c && Array.isArray(S.mine.c[id])) { S.mine.c[id] = S.mine.c[id].filter((_, k) => k !== +i); if (!S.mine.c[id].length) delete S.mine.c[id]; queueSave(); softRender(); } return; }
   switch (d.act) {
-    case 'close': S.open = null; S.profile = false; render(); return;
-    case 'profile': S.profile = true; render(); return;
+    case 'close': if (S.open) S.open = null; else { S.friend = null; S.profile = false; } render(); return;
+    case 'lvl-off': S.celebrate = 0; render(); return;
+    case 'profile': S.profile = true; S.friend = null; render(); return;
     case 'search': S.searching = !S.searching; if (!S.searching) S.q = ''; render(); if (S.searching) { const q = $('#q'); q && q.focus(); } return;
     case 'search-off': S.q = ''; render(); return;
     case 'stages': S.showStages = !S.showStages; render(); return;
@@ -729,7 +838,7 @@ document.addEventListener('keydown', e => {
   if (e.target.id === 'tname') { const b = document.querySelector('[data-tsave]'); b && b.click(); }
   if (e.target.id === 'q') e.target.blur();
 });
-addEventListener('popstate', () => { if (S.open || S.profile) { S.open = null; S.profile = false; render(); } });
+addEventListener('popstate', () => { if (S.open || S.profile || S.friend) { S.open = null; S.friend = null; S.profile = false; render(); } });
 
 // ---------- Démarrage ----------
 (function start() {
