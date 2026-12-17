@@ -76,12 +76,16 @@ const S = {
   tab: ls.get('hf27-tab', 'decouvrir'), day: ls.get('hf27-day', 'J'), view: 'liste',
   stage: '', filter: '', bfilter: '', q: '', searching: false,
   open: null, profile: false, editG: false, editTeam: null,
-  skipped: new Set(), fold: new Set(), hist: [], loaded: false, offline: false, gateErr: '', step: null
+  skipped: new Set(), fold: new Set(), seenPrev: ls.get('hf27-seen', 0), replyTo: null, invite: null, feedAll: false, hist: [], loaded: false, offline: false, gateErr: '', step: null
 };
 if (!['decouvrir', 'programme', 'barometre', 'pourtoi'].includes(S.tab)) S.tab = 'decouvrir';
 if (!DAYS[S.day]) S.day = 'J';
 
 // jeton d'identité : secret, propre à cet appareil (transférable par lien)
+(function initLink() {
+  const m = location.hash.match(/[#&]g=([a-z0-9-]{1,80})/);
+  if (m) { S.pendingOpen = m[1]; if (!/[#&]t=/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search); }
+})();
 (function initToken() {
   const m = location.hash.match(/[#&]t=([A-Za-z0-9]{20,64})/);
   if (m) {
@@ -116,7 +120,7 @@ function setAll(all) {
     const x = v.data || {};
     if (v.id === S.me) {
       if (!S.dirty) {
-        S.mine = { pseudo: typeof x.pseudo === 'string' ? x.pseudo : S.mine.pseudo, v: x.v && typeof x.v === 'object' ? x.v : {}, g: Array.isArray(x.g) ? x.g.filter(i => Number.isInteger(i) && PICK[i]) : S.mine.g, days: Array.isArray(x.days) ? x.days.filter(k => DAYS[k]) : null, c: x.c && typeof x.c === 'object' ? x.c : {} };
+        S.mine = { pseudo: typeof x.pseudo === 'string' ? x.pseudo : S.mine.pseudo, v: x.v && typeof x.v === 'object' ? x.v : {}, g: Array.isArray(x.g) ? x.g.filter(i => Number.isInteger(i) && PICK[i]) : S.mine.g, days: Array.isArray(x.days) ? x.days.filter(k => DAYS[k]) : null, c: x.c && typeof x.c === 'object' ? x.c : {}, vt: x.vt && typeof x.vt === 'object' ? x.vt : {}, r: x.r && typeof x.r === 'object' ? x.r : {} };
         ls.set('hf27-mine', S.mine);
       }
     } else if (!x.merged && (isAdmin() || (x.v && Object.keys(x.v).length) || (x.c && Object.keys(x.c).length))) next[v.id] = x;
@@ -183,7 +187,7 @@ async function flush() {
   if (!S.mine.pseudo.trim()) return;
   S.saving = true; S.dirty = false; ls.set('hf27-dirty', false);
   const m = S.mine;
-  const json = JSON.stringify({ pseudo: m.pseudo.slice(0, 24), v: m.v, g: Array.isArray(m.g) ? m.g : null, days: Array.isArray(m.days) ? m.days : null, c: m.c || {}, at: Date.now() });
+  const json = JSON.stringify({ pseudo: m.pseudo.slice(0, 24), v: m.v, g: Array.isArray(m.g) ? m.g : null, days: Array.isArray(m.days) ? m.days : null, c: m.c || {}, vt: m.vt || {}, r: m.r || {}, at: Date.now() });
   try { await apiPost({ api: 'save', json }); if (S.offline) { S.offline = false; softRender(); } }
   catch (e) {
     S.dirty = true; ls.set('hf27-dirty', true);
@@ -335,6 +339,51 @@ function pickerHtml(first) {
   <div style="display:flex;justify-content:flex-end;gap:10px;align-items:center"><button class="link" data-act="gskip">${first ? 'Plus tard' : 'Annuler'}</button><button class="btn" data-act="gok">Valider</button></div></div></div>`;
 }
 
+// ---------- Partage, réactions, invites ----------
+const REACT = ['🤘', '🔥', '😂', '👎'];
+function share(text, bid) {
+  const url = APP_URL + '#g=' + bid;
+  if (navigator.share) navigator.share({ text, url }).catch(() => {});
+  else window.open('https://wa.me/?text=' + encodeURIComponent(text + '\n' + url), '_blank');
+}
+const INV = { s: ['Vends-le aux autres en une phrase.', 'Le morceau qu\'il ne faut pas rater ?'], n: ['Exécution publique : pourquoi non ?'], m: ["Qu'est-ce qui te ferait changer d'avis ?"] };
+const invite = (bid, k) => { const l = INV[k]; if (!l) return ''; let h = 0; for (const c of bid) h = (h * 31 + c.charCodeAt(0)) >>> 0; return l[h % l.length]; };
+
+// ---------- Quoi de neuf ----------
+function feed(ps) {
+  const it = [];
+  for (const id in ps) {
+    if (id === S.me) continue;
+    const p = ps[id]; if (!p) continue;
+    for (const [bid, arr] of Object.entries(p.c || {})) if (S.by[bid] && Array.isArray(arr)) for (const m of arr) if (m && typeof m.t === 'string' && m.at) it.push({ at: +m.at, id, kind: m.re ? 'r' : 'c', b: S.by[bid], t: m.t });
+    const vt = p.vt && typeof p.vt === 'object' ? p.vt : {};
+    for (const [bid, ts] of Object.entries(vt)) { const x = (p.v || {})[bid]; if (S.by[bid] && (x === 's' || x === 'y') && +ts) it.push({ at: +ts, id, kind: 'v', b: S.by[bid], x }); }
+  }
+  it.sort((a, b) => b.at - a.at);
+  const out = [];
+  for (const e of it) {
+    const last = out[out.length - 1];
+    if (e.kind === 'v' && last && last.kind === 'v' && last.id === e.id && last.at - e.at < 3 * 3600e3) { last[e.x].push(e.b); continue; }
+    if (e.kind === 'v') out.push({ kind: 'v', id: e.id, at: e.at, s: e.x === 's' ? [e.b] : [], y: e.x === 'y' ? [e.b] : [] });
+    else out.push(e);
+  }
+  return out;
+}
+function feedHtml(ps) {
+  const f = feed(ps); if (!f.length) return '';
+  const ago = ms => { const m = Math.round((Date.now() - ms) / 60000); return m < 60 ? (m < 1 ? "à l'instant" : 'il y a ' + m + ' min') : m < 1440 ? 'il y a ' + Math.round(m / 60) + ' h' : 'il y a ' + plural(Math.round(m / 1440), 'jour'); };
+  const nm = id => `<b>${esc(nameOf(ps[id]))}</b>`;
+  const names = arr => esc(arr.slice(0, 3).map(b => b.n).join(', ')) + (arr.length > 3 ? '…' : '');
+  const rows = (S.feedAll ? f.slice(0, 40) : f.slice(0, 5)).map(e => {
+    const isNew = e.at > S.seenPrev, dot = isNew ? '<span class="newdot"></span>' : '';
+    let txt, act;
+    if (e.kind === 'v') { const parts = []; if (e.s.length) parts.push(plural(e.s.length, 'immanquable') + ' (' + names(e.s) + ')'); if (e.y.length) parts.push(plural(e.y.length, 'envie') + ' (' + names(e.y) + ')'); txt = `${nm(e.id)} a ajouté ${parts.join(' et ')}`; act = `data-friend="${e.id}"`; }
+    else { txt = `${nm(e.id)} ${e.kind === 'r' ? 'a répondu sur' : 'a commenté'} <b>${esc(e.b.n)}</b> : « ${esc(e.t.length > 90 ? e.t.slice(0, 90) + '…' : e.t)} »`; act = `data-open="${e.b.id}"`; }
+    return `<button class="li feed" ${act}>${av(e.id, ps, 'avatar')}<span class="who" style="font-weight:500;font-size:13.5px">${txt}<small>${ago(e.at)}</small></span>${dot}</button>`;
+  }).join('');
+  return `<section style="display:flex;flex-direction:column;gap:8px;margin-top:8px"><h2 class="h2 disp">Quoi de neuf</h2><div class="box" style="margin:0 20px">${rows}</div>${f.length > 5 ? `<button class="link" data-act="feed-all" style="align-self:center">${S.feedAll ? 'Moins' : 'Voir plus'}</button>` : ''}</section>`;
+}
+
 // ---------- Écrans ----------
 function viewDecouvrir(ps) {
   const left = triOrder().filter(b => !S.mine.v[b.id]);
@@ -345,6 +394,7 @@ function viewDecouvrir(ps) {
   let h = header('Découvrir', meta, bar);
   if (S.editG) return h + pickerHtml(false);
   if (S.mine.g == null && done >= 10 && !ls.get('hf27-gask', false)) h += `<div class="card" style="margin:6px 16px 10px"><div class="card-body" style="gap:10px"><p class="bio" style="font-size:14px">Déjà ${done} groupes notés. Dis-moi tes genres préférés : les suivants te ressembleront plus.</p><div style="display:flex;gap:10px;justify-content:flex-end"><button class="link" data-act="gask-off">Plus tard</button><button class="btn" data-act="gedit">Choisir mes genres</button></div></div></div>`;
+  if (S.invite && S.by[S.invite.id]) { const ib = S.by[S.invite.id]; h += `<div class="card invite" style="margin:6px 16px 10px"><div class="card-body" style="gap:8px"><p class="bio" style="font-size:14px"><b>${esc(ib.n)}</b> · ${LBL[S.invite.k]}</p><p class="disp" style="font-size:20px;color:var(--gold)">${esc(invite(ib.id, S.invite.k))}</p><div class="cform"><textarea class="field" id="icmt" maxlength="500" rows="1" placeholder="Ton commentaire"></textarea><button class="btn" data-csend="${ib.id}" data-src="inv">Envoyer</button></div><div style="display:flex;justify-content:space-between"><button class="link" data-act="inv-never" style="padding:2px 0">Ne plus proposer</button><button class="link" data-act="inv-off" style="padding:2px 0">Passer</button></div></div></div>`; }
   if (S.celebrate) { const L = LV[S.celebrate], nx = LV[S.celebrate + 1]; h += `<div class="card lvlup" style="margin:6px 16px 10px"><div class="card-body" style="gap:8px;align-items:center;text-align:center"><span class="gothic" style="font-size:20px">Palier atteint</span><span class="disp" style="font-size:34px;color:var(--gold)">${L[1]}</span><p class="bio" style="font-size:14px">${L[0]} groupes notés.${nx ? ` Prochain palier à ${Math.min(nx[0], S.bands.length)} : ${nx[1]}.` : ' Respect.'} Ton palier apparaît dans Tendances.</p><button class="link" data-act="lvl-off" style="color:var(--red-hi)">Continuer</button></div></div>`; }
   if (!ls.get('hf27-vtip', false)) h += `<div class="card tip" style="margin:6px 16px 10px"><div class="card-body" style="gap:8px"><p class="bio" style="font-size:14px"><b>Comment voter ?</b> Chacun fait à sa façon. Une idée si tu hésites :</p><p class="bio" style="font-size:13.5px;color:var(--dim)"><b style="color:var(--ink)">Non</b> : tu n'iras pas · <b style="color:var(--ink)">Bof</b> : tu peux y aller pour accompagner · <b style="color:var(--ink)">Envie</b> : tu aimes bien · <b style="color:var(--ink)">Immanquable</b> : tu ne le rates pas</p><div style="display:flex;justify-content:flex-end"><button class="link" data-act="vtip-off" style="padding:4px 0;color:var(--red-hi)">Compris</button></div></div></div>`;
   let cur = left.find(b => !S.skipped.has(b.id));
@@ -408,7 +458,8 @@ function planHtml(ps) {
 
 function viewBarometre(ps) {
   const ids = Object.keys(ps);
-  let h = `<div class="sticky">` + header('Tendances', `<span class="hd-meta">${plural(ids.length, 'pote')}</span>`, daySeg()) + `</div>` + notifCard();
+  clearTimeout(S.seenT); S.seenT = setTimeout(() => ls.set('hf27-seen', Date.now()), 3000);
+  let h = `<div class="sticky">` + header('Tendances', `<span class="hd-meta">${plural(ids.length, 'pote')}</span>`, daySeg()) + `</div>` + notifCard() + feedHtml(ps);
   // teams de goûts
   const ts = fixedTeams(ps);
   h += `<section style="display:flex;flex-direction:column;gap:8px;margin-top:8px"><h2 class="h2 disp">Les teams</h2>`;
@@ -486,7 +537,7 @@ const myVoteHtml = b => { const v = S.mine.v[b.id]; return `<div class="myvote" 
 // partie fixe de la fiche (le lecteur Spotify ne doit pas être rechargé)
 function sheetBand(ps) {
   const b = S.by[S.open]; if (!b) { S.open = null; return ''; }
-  return `<div class="sheet" role="dialog" aria-label="${esc(b.n)}">${hero(b, true)}<div class="sheet-body">${linksHtml(b)}<div id="sd-vote">${myVoteHtml(b)}</div>${bioHtml(b)}${embedHtml(b)}<div id="sd-rest" style="display:flex;flex-direction:column;gap:16px">${sheetRest(b, ps)}</div></div></div>`;
+  return `<div class="sheet" role="dialog" aria-label="${esc(b.n)}">${hero(b, true)}<div class="sheet-body">${linksHtml(b)}<div id="sd-vote">${myVoteHtml(b)}</div><button class="link" data-bshare="${b.id}" style="align-self:flex-start;padding:0;margin-top:-6px">Partager ce groupe dans WhatsApp</button>${bioHtml(b)}${embedHtml(b)}<div id="sd-rest" style="display:flex;flex-direction:column;gap:16px">${sheetRest(b, ps)}</div></div></div>`;
 }
 function sheetRest(b, ps) {
   const w = whoFor(b, ps), c = clashes(b);
@@ -499,12 +550,20 @@ function sheetRest(b, ps) {
   h += c.length ? `<div class="box">${c.map(o => { const mv = S.mine.v[o.id]; return `<button class="li" data-open="${o.id}"><span class="dot" style="${stVars(o.s)}"></span><span class="who">${esc(o.n)}</span>${mv ? VMARK[mv] : ''}<span style="font-size:12.5px;color:var(--dim)">${ST[o.s]} · ${fmt(o.a)}</span></button>`; }).join('')}</div>` : `<p class="bio none">Aucun autre concert.</p>`;
   h += `</section>`;
   const cs = [];
-  for (const id in ps) { const p = ps[id]; const arr = p && p.c && Array.isArray(p.c[b.id]) ? p.c[b.id] : []; arr.forEach((m, i) => { if (m && typeof m.t === 'string') cs.push({ id, i, t: m.t, at: +m.at || 0 }); }); }
+  for (const id in ps) { const p = ps[id]; const arr = p && p.c && Array.isArray(p.c[b.id]) ? p.c[b.id] : []; arr.forEach((m, i) => { if (m && typeof m.t === 'string') cs.push({ id, i, t: m.t, at: +m.at || 0, re: typeof m.re === 'string' ? m.re : '', k: id + ':' + (+m.at || 0) }); }); }
   cs.sort((a, b) => a.at - b.at);
+  const reacts = {};
+  for (const pid in ps) { const r = ps[pid] && ps[pid].r; if (r && typeof r === 'object') for (const [k, e] of Object.entries(r)) if (REACT.includes(e)) { reacts[k] = reacts[k] || {}; (reacts[k][e] = reacts[k][e] || []).push(pid); } }
+  const keys = new Set(cs.map(m => m.k));
+  const kids = {}; for (const m of cs) if (m.re && keys.has(m.re)) (kids[m.re] = kids[m.re] || []).push(m);
+  const roots = cs.filter(m => !(m.re && keys.has(m.re)));
   const when = ms => ms ? new Date(ms).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }) + ' ' + new Date(ms).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : '';
   h += `<section style="display:flex;flex-direction:column;gap:8px"><h3 class="h3 disp">Commentaires <small>· ${cs.length}</small></h3>`;
-  if (cs.length) h += `<div class="box">${cs.map(m => `<div class="cmt"><div class="ch"><b>${esc(nameOf(ps[m.id]))}</b><span>${esc(when(m.at))}</span>${m.id === S.me ? `<button class="link" data-cdel="${b.id}|${m.i}" style="padding:0;margin-left:auto">Supprimer</button>` : ''}</div><p>${esc(m.t)}</p></div>`).join('')}</div>`;
-  h += `<div class="cform"><textarea class="field" id="cmt" maxlength="500" rows="2" placeholder="Un avis, un souvenir de concert…"></textarea><button class="btn" data-csend="${b.id}">Envoyer</button></div></section>`;
+  const one = (m, reply) => { const rx = reacts[m.k] || {}; return `<div class="cmt${reply ? ' reply' : ''}"><div class="ch"><b>${esc(nameOf(ps[m.id]))}</b><span>${esc(when(m.at))}</span>${m.id === S.me ? `<button class="link" data-cdel="${b.id}|${m.i}" style="padding:0;margin-left:auto">Supprimer</button>` : ''}</div><p>${esc(m.t)}</p><div class="cact">${REACT.map(e => { const w = rx[e] || []; return `<button class="react" data-react="${esc(m.k)}|${e}" aria-pressed="${w.includes(S.me)}"${w.length ? ` title="${esc(w.map(x => nameOf(ps[x])).join(', '))}"` : ''}>${e}${w.length ? `<span>${w.length}</span>` : ''}</button>`; }).join('')}${reply ? '' : `<button class="link" data-reply="${esc(m.k)}">Répondre</button>`}<button class="link" data-cshare="${b.id}|${esc(m.k)}">Partager</button></div></div>` + (reply ? '' : (kids[m.k] || []).map(x => one(x, true)).join('')); };
+  if (cs.length) h += `<div class="box">${roots.map(m => one(m, false)).join('')}</div>`;
+  const rt = S.replyTo && cs.find(m => m.k === S.replyTo);
+  const ph = rt ? 'Répondre à ' + nameOf(ps[rt.id]) + '…' : invite(b.id, S.mine.v[b.id]) || 'Un avis, un souvenir de concert…';
+  h += `${rt ? `<div class="replying">Réponse à <b>${esc(nameOf(ps[rt.id]))}</b><button class="link" data-act="reply-off" style="padding:0 0 0 10px">Annuler</button></div>` : ''}<div class="cform"><textarea class="field" id="cmt" maxlength="500" rows="2" placeholder="${esc(ph)}"></textarea><button class="btn" data-csend="${b.id}">Envoyer</button></div></section>`;
   return h;
 }
 
@@ -722,6 +781,7 @@ function swapHTML(el, html) {
 }
 function render() {
   route();
+  if (S.pendingOpen && !S.step && S.by[S.pendingOpen]) { S.open = S.pendingOpen; S.pendingOpen = null; }
   const root = $('#root');
   if (S.step === 'code') { root.innerHTML = gateHtml(); return; }
   if (S.step === 'loading') { root.innerHTML = `<div class="gate"><span class="gothic" style="font-size:30px">Hellfest 2027</span><p>${S.offline ? "Pas de réseau. L'appli a besoin d'une connexion au premier lancement." : 'Chargement…'}</p>${S.offline ? '<button class="btn" data-act="retry">Réessayer</button>' : ''}</div>`; return; }
@@ -777,10 +837,11 @@ async function tryCode(c) {
 function setVote(id, k, toggle) {
   const before = lvl(nVotes(S.mine));
   if (toggle && S.mine.v[id] === k) delete S.mine.v[id]; else S.mine.v[id] = k;
+  S.mine.vt = S.mine.vt || {}; if (S.mine.v[id] === 's' || S.mine.v[id] === 'y') S.mine.vt[id] = Date.now(); else delete S.mine.vt[id];
   const after = lvl(nVotes(S.mine)); if (after > before) { S.celebrate = after; toast('Palier atteint : ' + LV[after][1]); }
   vib(); queueSave();
 }
-function voteCard(id, k) { setVote(id, k, false); S.hist.push(id); if (S.hist.length > 30) S.hist.shift(); render(); scrollTo(0, 0); }
+function voteCard(id, k) { setVote(id, k, false); S.invite = !ls.get('hf27-noinv', false) && (k === 's' || ((k === 'n' || k === 'm') && Math.random() < 0.3)) ? { id, k } : null; S.hist.push(id); if (S.hist.length > 30) S.hist.shift(); render(); scrollTo(0, 0); }
 
 // ---------- Glisser (carte Découvrir et lignes du Programme) ----------
 const SW = { el: null, suppress: 0 };
@@ -831,7 +892,7 @@ document.addEventListener('click', e => {
   if ('filter' in d) { S.filter = d.filter; render(); return; }
   if ('stage' in d) { S.stage = d.stage; S.showStages = false; render(); return; }
   if ('bfilter' in d) { S.bfilter = d.bfilter; render(); return; }
-  if (d.open) { S.open = d.open; S.profile = false; render(); return; }
+  if (d.open) { S.open = d.open; S.profile = false; S.replyTo = null; render(); return; }
   if (d.tri) { voteCard(t.parentElement.dataset.id, d.tri); return; }
   if (d.friend) { S.fold.clear(); S.friend = d.friend; S.open = null; S.profile = false; render(); return; }
   if (d.skip) { S.skipped.add(d.skip); render(); return; }
@@ -841,10 +902,18 @@ document.addEventListener('click', e => {
   if (d.myday) { const ds = new Set(Array.isArray(S.mine.days) ? S.mine.days : DK); ds.has(d.myday) ? ds.delete(d.myday) : ds.add(d.myday); S.mine.days = DK.filter(k => ds.has(k)); queueSave(); softRender(); return; }
   if (d.tedit) { S.editTeam = d.tedit; render(); const i = $('#tname'); if (i) { i.focus(); i.select(); } return; }
   if (d.tsave) { const nm = ($('#tname') || {}).value || ''; S.teamNames = Object.assign({}, S.teamNames, { [d.tsave]: nm.trim().slice(0, 40) }); S.editTeam = null; render(); saveTeams(); return; }
-  if (d.csend) { const ta = $('#cmt'); const txt = (ta && ta.value || '').trim().slice(0, 500); if (!txt) return; S.mine.c = S.mine.c || {}; S.mine.c[d.csend] = [...(S.mine.c[d.csend] || []), { t: txt, at: Date.now() }]; ta.value = ''; S.pending = false; queueSave(); softRender(); return; }
+  if (d.react) { const i = d.react.lastIndexOf('|'), k = d.react.slice(0, i), e = d.react.slice(i + 1); S.mine.r = S.mine.r || {}; if (S.mine.r[k] === e) delete S.mine.r[k]; else S.mine.r[k] = e; vib(); queueSave(); softRender(); return; }
+  if (d.reply) { S.replyTo = d.reply; render(); const ta = $('#cmt'); if (ta) { ta.scrollIntoView({ block: 'center' }); ta.focus(); } return; }
+  if (d.bshare) { const b = S.by[d.bshare]; if (b) share(`${b.n} au Hellfest 2027 (${DAYS[b.d][0]}, ${ST[b.s]}). Tu y vas ?`, b.id); return; }
+  if (d.cshare) { const [bid, ...rest] = d.cshare.split('|'), k = rest.join('|'), [pid, at] = [k.slice(0, k.lastIndexOf(':')), +k.slice(k.lastIndexOf(':') + 1)]; const p = pid === S.me ? S.mine : S.all[pid]; const m = p && p.c && (p.c[bid] || []).find(x => +x.at === at); if (m && S.by[bid]) share(`${nameOf(p)} sur ${S.by[bid].n} : « ${m.t} »`, bid); return; }
+  if (d.csend) { const ta = $(d.src === 'inv' ? '#icmt' : '#cmt'); const txt = (ta && ta.value || '').trim().slice(0, 500); if (!txt) return; S.mine.c = S.mine.c || {}; const re = d.src === 'inv' ? null : S.replyTo; S.mine.c[d.csend] = [...(S.mine.c[d.csend] || []), re ? { t: txt, at: Date.now(), re } : { t: txt, at: Date.now() }]; S.replyTo = null; if (d.src === 'inv') { S.invite = null; toast('Commentaire envoyé'); } ta.value = ''; S.pending = false; queueSave(); softRender(); return; }
   if (d.cdel) { const [id, i] = d.cdel.split('|'); if (S.mine.c && Array.isArray(S.mine.c[id])) { S.mine.c[id] = S.mine.c[id].filter((_, k) => k !== +i); if (!S.mine.c[id].length) delete S.mine.c[id]; queueSave(); softRender(); } return; }
   switch (d.act) {
     case 'close': if (S.open) S.open = null; else { S.friend = null; S.profile = false; } render(); return;
+    case 'reply-off': S.replyTo = null; softRender(); return;
+    case 'inv-off': S.invite = null; render(); return;
+    case 'inv-never': S.invite = null; ls.set('hf27-noinv', true); toast("C'est noté"); render(); return;
+    case 'feed-all': S.feedAll = !S.feedAll; render(); return;
     case 'lvl-off': S.celebrate = 0; render(); return;
     case 'profile': S.profile = true; S.friend = null; render(); return;
     case 'search': S.searching = !S.searching; if (!S.searching) S.q = ''; render(); if (S.searching) { const q = $('#q'); q && q.focus(); } return;

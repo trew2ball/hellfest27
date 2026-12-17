@@ -224,3 +224,18 @@ details.fold[open] summary{margin-bottom:8px}
 .kv b{text-align:right;font-weight:700;color:var(--ink)}
 .kv b small{color:var(--mute);font-weight:500}
 .kvlink{background:none;border:0;padding:0;font:inherit;color:var(--red-hi);text-decoration:underline;text-underline-offset:2px}
+
+/* lot 3a (17/12/2026) : commentaires, fil, invites */
+.cact{display:flex;align-items:center;gap:4px;margin-top:6px;flex-wrap:wrap}
+.react{border:1px solid var(--line);background:transparent;border-radius:14px;padding:2px 7px;font-size:13px;line-height:1.4;opacity:.55;display:inline-flex;gap:4px;align-items:center}
+.react span{font-size:11.5px;font-weight:700;color:var(--ink2)}
+.react:has(span){opacity:1;background:var(--s2)}
+.react[aria-pressed=true]{opacity:1;border-color:var(--red);background:#2A1416}
+.cact .link{padding:2px 6px;font-size:12px}
+.cmt.reply{margin-left:18px;padding-left:10px;border-left:2px solid var(--line)}
+.replying{font-size:13px;color:var(--dim);display:flex;align-items:center}
+.li.feed{align-items:flex-start}
+.li.feed .who small{display:block;font-size:11.5px;color:var(--mute);margin-top:2px;font-weight:600}
+.newdot{width:8px;height:8px;border-radius:4px;background:var(--red);flex:none;margin-top:6px}
+.card.invite{border-color:#4A3A1C}
+.card.invite textarea{min-height:42px}
